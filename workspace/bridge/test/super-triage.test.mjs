@@ -28,7 +28,7 @@ function fixture(options = {}, extras = {}) {
     listFiles: async item => structuredClone(rows.find(row => row.id === item.id)?.attachments ?? item.attachments ?? []) };
   const worker = { run: extras.run ?? (async (snapshot, { beforeModel }) => { calls.push(structuredClone(snapshot)); await beforeModel();
     return { status: 'completed', text: '初步分析完成；仍需复核。', report: { conclusion: '待验证' }, manifest: { files: [] }, modelCalls: 1, inputRevision: snapshot.inputRevision }; }) };
-  const t = new SuperTriage({ coordinator: c, adapter, worker, intentClassify: extras.intentClassify, options: { enabled: true, sourceId: 'qa', pollMilliseconds: 1,
+  const t = new SuperTriage({ coordinator: c, adapter, worker, intentClassify: extras.intentClassify, auth: extras.auth, options: { enabled: true, sourceId: 'qa', pollMilliseconds: 1,
     totalModelCalls: 5, dailyModelCalls: 5, bindings: [{ sourceId: 'qa', projectId: '42', projectCode: 'DEMO', conversationId: 'chat' }], ...options } });
   t.initialize(c.data);
   async function im(id, text, sender = human, conversation_id = 'chat') {
@@ -61,12 +61,112 @@ test('natural progress query summarizes the same chat without QA downloads or ne
   assert.match(Object.values(f.c.data.outbox).at(-1).text, /DEMO/u);
 });
 
-test('QA query failure reports unavailable data, never reports zero or starts a worker', async () => {
+test('QA authentication failure waits for login, never reports zero or starts a worker', async () => {
   const f = fixture(); f.adapter.listIssues = async () => { throw Object.assign(new Error('private token'), { code: 'QA_AUTH_REQUIRED' }); };
   await f.im(1, 'DEMO最近没有bug么');
   const [reply] = Object.values(f.c.data.outbox);
-  assert.match(reply.text, /暂时无法查询/u); assert.doesNotMatch(reply.text, /private|token|新增0/u);
-  assert.equal(f.c.data.inbox['im:1'].status, 'failed'); assert.equal(Object.keys(f.c.data.tasks).length, 0);
+  assert.match(reply.text, /需要重新登录/u); assert.doesNotMatch(reply.text, /private|token|新增0/u);
+  assert.equal(f.c.data.inbox['im:1'].status, 'waiting_auth'); assert.equal(Object.keys(f.c.data.tasks).length, 0);
+});
+
+test('expired QA login pauses all source retries across restart and emits one binding-scoped reminder', async () => {
+  const f = fixture(); await f.t.pollSources(); const checkpoint = structuredClone(Object.values(f.c.data.triage.qa)[0].checkpoint);
+  let reads = 0;
+  f.adapter.listIssues = async () => { reads++; throw Object.assign(new Error('private auth response'), { code: 'QA_AUTH_REQUIRED' }); };
+  f.advance(); await f.t.pollSources(); f.advance(); await f.t.pollSources();
+  assert.equal(reads, 1); assert.equal(f.c.data.triage.auth.state, 'login_required');
+  assert.deepEqual(Object.values(f.c.data.triage.qa)[0].checkpoint, checkpoint);
+  const restarted = new SuperTriage({ coordinator: f.c, adapter: f.adapter, worker: f.worker, options: f.t.options });
+  restarted.initialize(f.c.data); await restarted.pollSources();
+  assert.equal(reads, 1); assert.equal(Object.keys(f.c.data.outbox).length, 1);
+  const [reminder] = Object.values(f.c.data.outbox);
+  assert.match(reminder.clientId, /^teamplay-qa-auth-needed-[a-f0-9]{32}$/u);
+  assert.equal(restarted.beforeSend(reminder, chats), 'send');
+  f.c.data.triage.bindings[0].enabled = false;
+  assert.equal(restarted.beforeSend(reminder, chats), 'drop');
+});
+
+test('auth waiting gates natural queries, issue resolution, binding lookup and queued Worker, while progress stays usable', async () => {
+  const f = fixture({ adminSenderIds: ['human'], allowChatProjectBinding: true });
+  await f.im(1, '分析 DEMO-1'); const beforeAttempt = f.c.data.tasks.T000001.attempt;
+  await f.t.requireAuthentication();
+  for (const name of ['listIssues', 'getIssue', 'listFiles', 'listProjects']) f.adapter[name] = () => assert.fail('No QA reads while login waits');
+  await f.im(2, 'DEMO最近没有bug么'); await f.im(3, '分析 DEMO-1'); await f.im(4, '跟踪项目 DEMO');
+  for (const id of [2, 3, 4]) assert.equal(f.c.data.inbox[`im:${id}`].status, 'waiting_auth');
+  assert.equal(f.t.eligible(f.c.data.tasks.T000001), false); await f.t.execute('T000001');
+  assert.equal(f.calls.length, 0); assert.equal(f.c.data.tasks.T000001.attempt, beforeAttempt);
+  await f.im(5, 'DEMO 的分析进度怎么样了'); assert.equal(f.c.data.inbox['im:5'].decision.kind, 'analysis_status');
+  await f.im(6, '取消任务 #T000001'); assert.equal(f.c.data.tasks.T000001.status, 'cancelled');
+  assert.equal(Object.values(f.c.data.outbox).filter(value => value.category === 'auth').length, 1);
+});
+
+test('one explicit administrator login resumes only this auth episode and preserves the original QA checkpoint', async () => {
+  let hooks, starts = 0; const login = deferred();
+  const auth = { bind(value) { hooks = value; }, authenticate() { starts++; return login.promise; }, loggingIn: false };
+  const f = fixture({ adminSenderIds: ['human'] }, { auth });
+  await f.t.pollSources(); const checkpoint = structuredClone(Object.values(f.c.data.triage.qa)[0].checkpoint);
+  await f.im(1, '分析 DEMO-1');
+  f.c.data.tasks.T000001.status = 'waiting_auth'; f.c.data.tasks.T000001.lastRunStopped = true;
+  f.c.data.tasks.T000001.failure = { modelStarted: false }; f.c.data.tasks.T000001.uncertain = false;
+  f.c.data.tasks.T000099 = { id: 'T000099', kind: 'log-triage', status: 'paused', error: 'OLD_FAILED', uncertain: true };
+  const old = structuredClone(f.c.data.tasks.T000099);
+  await hooks.onRequired('QA_AUTH_REQUIRED'); f.c.data.tasks.T000001.authEpisode = f.c.data.triage.auth.episode;
+  await f.im(2, 'DEMO最近没有bug么'); await f.im(3, '登录QA'); await f.im(4, '重新登录QA');
+  assert.equal(starts, 1); assert.equal(hooks.getState().state, 'logging_in');
+  const needed = Object.values(f.c.data.outbox).find(value => value.clientId.startsWith('teamplay-qa-auth-needed-'));
+  assert.equal(f.t.beforeSend(needed, chats), 'drop');
+  await f.im(5, 'DEMO最近有bug吗'); assert.equal(hooks.getState().state, 'logging_in');
+  login.resolve(); await f.t.loginJob;
+  assert.equal(hooks.getState().state, 'ready'); assert.equal(f.c.data.inbox['im:2'].status, 'pending');
+  assert.equal(f.c.data.inbox['im:5'].status, 'pending'); assert.equal(f.c.data.tasks.T000001.status, 'queued');
+  assert.deepEqual(f.c.data.tasks.T000099, old); assert.deepEqual(Object.values(f.c.data.triage.qa)[0].checkpoint, checkpoint);
+  assert.equal(Object.values(f.c.data.outbox).filter(value => value.text === '登录成功，自动检查已恢复。').length, 1);
+  const restored = Object.values(f.c.data.outbox).find(value => value.text === '登录成功，自动检查已恢复。');
+  assert.equal(f.t.beforeSend(restored, chats), 'send'); assert.equal(f.t.beforeSend(needed, chats), 'drop');
+});
+
+test('auth wait during file metadata is retained without model execution or generic paused chatter', async () => {
+  const f = fixture({}, { run: async () => { throw Object.assign(new Error('private auth response'), { code: 'QA_AUTH_REQUIRED', modelStarted: false, processTreeStopped: true, phase: 'download' }); } });
+  await f.im(1, '分析 DEMO-1'); await f.t.execute('T000001');
+  const task = f.c.data.tasks.T000001;
+  assert.equal(task.status, 'waiting_auth'); assert.equal(task.failure.modelStarted, false); assert.equal(task.lastRunStopped, true);
+  assert.equal(task.authEpisode, f.c.data.triage.auth.episode); assert.equal(task.uncertain, false);
+  assert.equal(Object.values(f.c.data.outbox).length, 1); assert.match(Object.values(f.c.data.outbox)[0].text, /需要重新登录/u);
+});
+
+test('network timeout retries silently without declaring expired login or opening auth', async () => {
+  let starts = 0, reads = 0;
+  const f = fixture({}, { auth: { bind() {}, authenticate() { starts++; } } });
+  f.adapter.listIssues = async () => { reads++; throw Object.assign(new Error('private network response'), { code: 'QA_MCP_TIMEOUT' }); };
+  await f.t.pollSources(); f.advance(); await f.t.pollSources();
+  assert.equal(reads, 2); assert.equal(starts, 0); assert.equal(f.c.data.triage.auth.state, 'ready');
+  assert.equal(Object.keys(f.c.data.outbox).length, 0);
+});
+
+test('login permissions, failed authorization and restart never start another unsolicited browser', async () => {
+  let starts = 0;
+  const auth = { bind() {}, async authenticate() { starts++; throw Object.assign(new Error('private failure'), { code: 'QA_AUTH_FAILED' }); } };
+  const f = fixture({ adminSenderIds: [] }, { auth }); await f.t.requireAuthentication();
+  await f.im(1, '登录QA'); assert.equal(starts, 0);
+  f.t.options.adminSenderIds = ['human']; await f.im(2, '登录QA'); await f.t.loginJob;
+  assert.equal(starts, 1); assert.equal(f.c.data.triage.auth.state, 'login_required');
+  const failedNotice = Object.values(f.c.data.outbox).find(value => value.text.startsWith('登录尚未完成'));
+  assert.match(failedNotice.clientId, /^teamplay-qa-auth-needed-[a-f0-9]{32}$/u);
+  assert.equal(f.t.beforeSend(failedNotice, chats), 'send');
+  f.advance(); await f.t.pollSources(); assert.equal(starts, 1);
+  f.c.data.triage.auth.state = 'logging_in';
+  const restored = new SuperTriage({ coordinator: f.c, adapter: f.adapter, worker: f.worker, auth, options: f.t.options });
+  restored.initialize(f.c.data); await restored.pollSources();
+  assert.equal(f.c.data.triage.auth.state, 'login_required'); assert.equal(starts, 1);
+  assert.ok(Object.values(f.c.data.outbox).every(value => !value.text.includes('private')));
+});
+
+test('old ready-state login buttons silently check current access and do not open a page on VPN failure', async () => {
+  let checks = 0, starts = 0;
+  const f = fixture({ adminSenderIds: ['human'] }, { auth: { bind() {}, async check() { checks++; throw Object.assign(new Error('offline'), { code: 'QA_MCP_TIMEOUT' }); }, authenticate() { starts++; } } });
+  await f.im(1, '登录QA');
+  assert.equal(checks, 1); assert.equal(starts, 0); assert.equal(f.c.data.triage.auth.state, 'ready');
+  assert.match(Object.values(f.c.data.outbox)[0].text, /公司网络/u);
 });
 
 test('natural explicit analysis uses the existing typed log worker route and exact binding', async () => {

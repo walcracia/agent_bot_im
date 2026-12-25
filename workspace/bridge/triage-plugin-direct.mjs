@@ -7,6 +7,33 @@ import { dshReportControls, dshModelSelection } from './dsh-model-selection.mjs'
 export const name = 'teamplay-chery-qa-plugin-direct';
 export const inject = ['tools', 'llm'];
 const digest = value => createHash('sha256').update(value).digest('hex');
+const redactFailure = value => String(value).slice(0, 4096)
+  .replace(/https?:\/\/[^\s"'<>]+/giu, '[url omitted]')
+  .replace(/\bsk-[A-Za-z0-9._-]+/giu, '[redacted]')
+  .replace(/\bBearer\s+[^\s,;"']+/giu, 'Bearer [redacted]')
+  .replace(/((?:api[-_ ]?key|access[-_ ]?token|refresh[-_ ]?token|authorization|password|secret|token)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/giu, '$1[redacted]')
+  .replace(/[A-Za-z0-9_+/.=-]{48,}/gu, '[redacted]')
+  .replace(/[\p{Cc}\p{Cf}]/gu, ' ').trim();
+
+/** Private bounded metadata only: never persist a response body, headers or arbitrary error trees. */
+function providerFailure(reason) {
+  const result = {}, messages = [], seen = new Set();
+  let current = reason?.failure ?? reason?.error ?? reason;
+  for (let depth = 0; depth < 3 && current && typeof current === 'object' && !seen.has(current); depth++, current = current.cause) {
+    seen.add(current);
+    for (const [field, values] of [['code', [current.code]], ['type', [current.type, current.name]]]) {
+      for (const value of values) if (!result[field] && typeof value === 'string') {
+        const safe = redactFailure(value).slice(0, 80);
+        if (/^[A-Za-z][A-Za-z0-9_.:-]{0,79}$/u.test(safe)) result[field] = safe;
+      }
+    }
+    const status = current.status ?? current.statusCode ?? current.httpStatus;
+    if (!result.status && Number.isInteger(status) && status >= 100 && status <= 599) result.status = status;
+    if (typeof current.message === 'string') { const message = redactFailure(current.message); if (message && !messages.includes(message)) messages.push(message); }
+  }
+  if (messages.length) result.message = messages.join(' | ').slice(0, 768);
+  return result;
+}
 
 /** A task-local wrapper for the installed plugin's direct prepareCall workflow.
  * The outer headless Agent transports the original stream; it never dispatches
@@ -71,6 +98,10 @@ export function apply(ctx, config) {
         }
         if (chunk?.type === 'finish') {
           receipt.finishReason = chunk.reason?.kind ?? null;
+          if (receipt.finishReason === 'error') {
+            receipt.providerFailure = providerFailure(chunk.reason);
+            throw Object.assign(new Error('The selected model did not complete its report.'), { code: 'TRIAGE_PROVIDER_ERROR' });
+          }
           if (['error', 'aborted', 'max-tokens'].includes(receipt.finishReason)) throw new Error('The selected model did not complete its report.');
         }
         chunks.push(chunk);

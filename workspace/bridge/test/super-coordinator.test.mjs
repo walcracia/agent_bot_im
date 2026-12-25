@@ -49,6 +49,24 @@ test('idle intake still revokes a task when chat membership disappears', async t
   assert.match(f.c.data.tasks.T000099.error, /授权已失效/u);
 });
 
+test('QA login notice preserves its trusted action identity after an acknowledgement is lost', async t => {
+  const f = await fixture(t), posted = [];
+  f.c.triage = { beforeSend: () => 'send', close: async () => {} };
+  f.c.api.request = async (path, body) => {
+    if (!body) return conversations;
+    posted.push({ path, body }); if (posted.length === 1) throw new Error('Synthetic acknowledgement lost');
+    return { id: 100 };
+  };
+  f.c.api.reply = () => assert.fail('QA action identity cannot use the generic message prefix');
+  const clientId = 'teamplay-qa-auth-needed-' + 'a'.repeat(32);
+  await f.c.transaction(data => { data.outbox.auth = { key: 'auth', kind: 'log-triage', category: 'auth', clientId,
+    text: '缺陷系统需要重新登录，自动检查已暂停。', event: { id: 'triage', conversation_id: 'chat' }, status: 'pending', attempts: 0 }; });
+  await f.c.flushOutbox(); await f.c.transaction(data => { delete data.outbox.auth.nextAttempt; });
+  await f.c.flushOutbox();
+  assert.equal(f.c.data.outbox.auth.status, 'sent'); assert.equal(posted.length, 2);
+  assert.equal(posted[0].body.client_id, clientId); assert.deepEqual(posted[0], posted[1]);
+});
+
 test('two workers run concurrently, third queues, and intake handles stop while workers are unresolved', async t => {
   const f = await fixture(t);
   await f.c.ingestIm([event(1, 'Fix first'), event(2, 'Fix second'), event(3, 'Fix third')], conversations);

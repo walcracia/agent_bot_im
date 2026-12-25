@@ -1,6 +1,6 @@
 {
   "name": "team-relay",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "private": true,
   "description": "同频TeamPlay 小团队私有 IM Windows 客户端",
   "main": "desktop/main.cjs",

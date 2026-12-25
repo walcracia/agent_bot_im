@@ -48,6 +48,7 @@ export function normalizeTriageConfig(value, base, config) {
   result.mcp.command = path(base, result.mcp.command, 'MCP command');
   if (!Array.isArray(result.mcp.args) || result.mcp.args.some(arg => typeof arg !== 'string' || /[\r\n\0]/u.test(arg))) throw new Error('Invalid QA MCP args.');
   result.mcp.cwd = path(base, result.mcp.cwd, 'MCP cwd');
+  if (result.mcp.nativePackagePath !== undefined) result.mcp.nativePackagePath = path(base, result.mcp.nativePackagePath, 'native MCP package');
   // Environment names are forwarded only to the source process. Values come
   // from the host or an ignored, operator-supplied JSON file, never the model.
   if (result.mcp.env !== undefined) throw new Error('Store QA credentials in a private envFile, not inline bridge config.');

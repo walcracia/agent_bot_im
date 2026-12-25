@@ -462,7 +462,7 @@ export class LogTriageWorker {
         if (errorCode(cause?.code)) error.code = cause.code;
         if (cause?.usage) error.usage = validateExecutionUsage(cause.usage);
       }
-      if (phase === 'download' && !combined.aborted) error.code = downloadCode(cause, downloads.at(-1));
+      if (phase === 'download' && !combined.aborted && cause?.code !== 'QA_AUTH_REQUIRED') error.code = downloadCode(cause, downloads.at(-1));
       if (Number.isInteger(cause?.httpStatus)) error.httpStatus = cause.httpStatus;
       if (directory) {
         const receiptPath = join(directory, 'failure.json');

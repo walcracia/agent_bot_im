@@ -47,6 +47,7 @@ const desktop = window.teamplayDesktop;
 let desktopForeground = desktop ? false : null;
 let unreadBaseline = false, conversationRequest = 0;
 const lastNotifiedMessage = new Map(), readAcknowledged = new Map(), readPending = new Map();
+const qaAuthRequests = new Set();
 function readingCurrentChat() {
   return !!(S.token && S.selected && !document.hidden && document.hasFocus()
     && desktopForeground !== false && !$('app-view').hidden && !$('active-chat').hidden);
@@ -216,9 +217,26 @@ function renderMessage(m) {
   const time = el('time', '', fullTime); time.dateTime = m.created_at;
   timestamp.append(toggle, time);
   meta.append(el('span', 'message-author', m.sender.id === S.me.id ? '我' : nameFor(m.sender)), timestamp); content.append(meta);
-  const bubble = el('div', 'bubble'); if (m.text) bubble.append(el('div', 'message-text', m.text)); if (m.attachment) bubble.append(renderAttachment(m.attachment)); content.append(bubble);
+  const bubble = el('div', 'bubble'); if (m.text) bubble.append(el('div', 'message-text', m.text)); if (m.attachment) bubble.append(renderAttachment(m.attachment));
+  const authControl = qaAuthControl(m); if (authControl) bubble.append(authControl); content.append(bubble);
   if (m.pending) { const status = el('div', 'message-error', m.error || '发送中…'); if (m.error) status.append(button('重试', '', () => sendPending(m))); content.append(status); }
   n.append(content); return n;
+}
+function qaAuthControl(m) {
+  if (m.sender?.is_bot !== true || !String(m.client_id ?? '').startsWith('teamplay-qa-auth-needed-')) return null;
+  if (S.me?.is_admin !== true) return el('div', 'qa-auth-help', '请联系管理员重新登录。');
+  const action = button('重新登录', 'secondary qa-auth-button', () => requestQaLogin(m, action), 'refresh');
+  action.title = '重新登录缺陷系统'; action.setAttribute('aria-label', action.title);
+  action.disabled = qaAuthRequests.has(m.client_id);
+  return action;
+}
+async function requestQaLogin(m, action) {
+  if (!S.token || S.me?.is_admin !== true || S.selected !== m.conversation_id || qaAuthRequests.has(m.client_id)) return;
+  qaAuthRequests.add(m.client_id); action.disabled = true; action.setAttribute('aria-busy', 'true');
+  try {
+    const pending = { client_id: uuid(), conversation_id: m.conversation_id, sender: S.me, text: '登录QA', attachment: null, created_at: new Date().toISOString(), pending: true };
+    S.pending.set(pending.client_id, pending); renderMessages(); scrollBottom(); await sendPending(pending);
+  } finally { qaAuthRequests.delete(m.client_id); action.disabled = false; action.removeAttribute('aria-busy'); }
 }
 async function attachmentURL(a, download = false) { const data = await post(`/api/attachments/${encodeURIComponent(a.id)}/ticket`); const url = new URL(data.url, `${S.base}/`); if (url.origin !== new URL(S.base).origin || !url.pathname.startsWith('/api/attachments/')) throw new Error('文件暂时无法打开，请重试。'); if (download) url.searchParams.set('download', '1'); return url.href; }
 async function downloadAttachment(a) {

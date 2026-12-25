@@ -1,3 +1,7 @@
+# v0.5.6 登录免打扰已验收
+
+先读QA-LOGIN-v0.5.6、VERIFICATION-v0.5.6与最新HANDOFF/state。MCP必须使用项目owned passive入口，旧交互入口不能用于自动查询。真实SSO与Qwen4Max权限均已恢复，当前源QA原插件完整流程和成员TXT下载通过，不重新登录或重跑样本。实际cua-driver六项与Windows便携包核验通过；GUI继续按cua-driver后台/Ego偏好，不调用旧Playwright入口。隔离验收监听与服务器已正常停止，正式自动轮询保持停止；Git/Release状态按HANDOFF/state及远端实查，不从历史阶段推断运行中。
+
 # v0.5.5 自然 QA 问句
 
 先读TRIGGER-INTENT-v0.5.5与最新HANDOFF/state。自然近况/进度查询不启动或重做分析，明确编号的分析仍走原插件Worker。当前版本已完成真实QA和Windows验证，最终Git/Release回执以HANDOFF/state和远端实查为准；旧0.5.4为历史，不复用旧QA收据。

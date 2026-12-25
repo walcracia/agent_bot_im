@@ -1,0 +1,1 @@
+e366fa9a5cd29cafda1d645fedd5e610e354f19a80385dbafc802a957597fc36  TeamRelay-v0.5.6-windows-x64.zip

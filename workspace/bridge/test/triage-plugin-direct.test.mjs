@@ -107,3 +107,50 @@ test('direct recipe refuses a model without High support before provider dispatc
   const receipt = JSON.parse(await readFile(f.paths.receiptPath, 'utf8'));
   assert.equal(dispatched, 0); assert.equal(receipt.requests, 0); assert.equal(receipt.completed, false);
 });
+
+test('provider finish error keeps bounded private status/code/type and redacts credentials without changing input or dispatch count', async t => {
+  const f = await fixture(t), callbacks = {};
+  let dispatched = 0, observed;
+  const secret = 'sk-SYNTHETIC.fake-secret-for-redaction', bearer = 'bearer-synthetic-value', apiKey = 'short-synthetic-key', longToken = 'Q'.repeat(90);
+  const reason = { kind: 'error', error: { message: `Provider denied ${secret}`, cause: { statusCode: 401, code: 'invalid_api_key', type: 'authentication_error',
+    message: `Bearer ${bearer}; api_key="${apiKey}"; token=${longToken}`, headers: { Authorization: secret }, body: { private: secret },
+    cause: { message: 'x'.repeat(3000), cause: { status: 599, message: 'too-deep-unretained' } } } } };
+  const llm = { prepareCall: async config => ({ config: { ...config, maxTokens: 256000 }, stream: async function* (options) {
+    dispatched++; observed = options;
+    yield { type: 'finish', reason, usage: { inputTokens: 0, outputTokens: 0 } };
+  } }) };
+  apply({ tools: { guard() {} }, on: (name, callback) => callbacks[name] = callback,
+    get: name => name === 'llm' ? llm : { currentSelection: () => ({ provider: 'selected-provider', model: 'selected-model' }) } }, f.paths);
+  const execute = () => collect(callbacks['llm/stream']({}, async function* () {}));
+  await assert.rejects(execute(), cause => cause.code === 'TRIAGE_PROVIDER_ERROR' && cause.message === 'The selected model did not complete its report.');
+  const raw = await readFile(f.paths.receiptPath, 'utf8'), receipt = JSON.parse(raw);
+  assert.equal(receipt.completed, false); assert.equal(receipt.requests, 1); assert.equal(receipt.finishReason, 'error');
+  assert.deepEqual(Object.keys(receipt.providerFailure).sort(), ['code', 'message', 'status', 'type']);
+  assert.equal(receipt.providerFailure.status, 401); assert.equal(receipt.providerFailure.code, 'invalid_api_key'); assert.equal(receipt.providerFailure.type, 'authentication_error');
+  assert.ok(receipt.providerFailure.message.length <= 768); assert.match(receipt.providerFailure.message, /redacted/u);
+  for (const value of [secret, bearer, apiKey, longToken, 'Authorization', 'too-deep-unretained']) assert.ok(!raw.includes(value));
+  assert.equal(observed.system, f.input.system); assert.equal(observed.messages[0].content[0].text, f.input.user);
+  assert.equal(receipt.systemSha256, hash(f.input.system)); assert.equal(receipt.userSha256, hash(f.input.user));
+  assert.deepEqual(JSON.parse(await readFile(f.paths.requestPath, 'utf8')), f.input);
+  await assert.rejects(readFile(f.paths.sourceReportPath), { code: 'ENOENT' });
+  await assert.rejects(execute(), { code: 'TRIAGE_PROVIDER_ERROR' }); assert.equal(dispatched, 1);
+});
+
+test('installed DSH pi-ai finish.reason.failure retains native provider message/code instead of an empty receipt', async t => {
+  // Native app.asar @deepseek-ai/dsh-llm-pi-ai/lib/index.js:1540,1680.
+  // SHA256 e956da3d7300e1426e13e14f47e6f981dd1ca345633a406568ee5058ad93e9d8.
+  const f = await fixture(t), callbacks = {};
+  let dispatched = 0;
+  const llm = { prepareCall: async config => ({ config: { ...config, maxTokens: 256000 }, stream: async function* (options) {
+    dispatched++;
+    assert.equal(options.system, f.input.system); assert.equal(options.messages[0].content[0].text, f.input.user);
+    yield { type: 'finish', reason: { kind: 'error', failure: { message: '400 synthetic invalid request', code: 'INVALID_REQUEST' } } };
+  } }) };
+  apply({ tools: { guard() {} }, on: (name, callback) => callbacks[name] = callback,
+    get: name => name === 'llm' ? llm : { currentSelection: () => ({ provider: 'selected-provider', model: 'selected-model' }) } }, f.paths);
+  await assert.rejects(collect(callbacks['llm/stream']({}, async function* () {})), { code: 'TRIAGE_PROVIDER_ERROR' });
+  const receipt = JSON.parse(await readFile(f.paths.receiptPath, 'utf8'));
+  assert.deepEqual(receipt.providerFailure, { message: '400 synthetic invalid request', code: 'INVALID_REQUEST' });
+  assert.equal(receipt.requests, 1); assert.equal(dispatched, 1); assert.equal(receipt.completed, false);
+  assert.equal(receipt.systemSha256, hash(f.input.system)); assert.equal(receipt.userSha256, hash(f.input.user));
+});

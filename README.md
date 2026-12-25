@@ -2,11 +2,11 @@
 
 小团队私有聊天工具：Windows 客户端，支持私聊、群聊、文字、图片、音频、视频和文件。每个附件严格小于 **100,000,000 字节**。团队可以在授权群里讨论需求，让 DeepSeek Harness（DSH）在指定代码项目中执行、测试，再把结果送回聊天与 GitHub。
 
-当前源码版本 **v0.5.5**。授权聊天的自然语言请求可由AI选择已登记Worker及DSH/Hermes/Pi执行器，结果和完整报告回原聊天。QA支持自然问句查近况和进度，查询与日志分析分别处理。DSH、Pi、Hermes统一使用Qwen4 Max、High思考；每轮完成都生成并验证Windows便携包。模型与原生校验见 [v0.5.3设计](workspace/docs/MODEL-QWEN-v0.5.3.md)，交付状态以最新HANDOFF/state为准；开发运行见 [workspace/README](workspace/README.md)，重启或换机器先读 [RESTORE](RESTORE.md)。
+当前源码版本 **v0.5.6**。授权聊天的自然语言请求可由AI选择已登记Worker及DSH/Hermes/Pi执行器，结果和完整报告回原聊天。QA支持自然问句查近况和进度，查询与日志分析分别处理；后台登录失效后安静等待管理员操作。DSH、Pi、Hermes统一使用Qwen4 Max、High思考；每轮完成都生成并验证Windows便携包。模型与原生校验见 [v0.5.3设计](workspace/docs/MODEL-QWEN-v0.5.3.md)，交付状态以最新HANDOFF/state为准；开发运行见 [workspace/README](workspace/README.md)，重启或换机器先读 [RESTORE](RESTORE.md)。
 
 协调者与DSH、Pi、Hermes的任务、进度及结果说明统一简体中文；JSON字段/枚举、命令、代码及原始引用保持原样。约定见[中文交互设计](workspace/docs/AGENT-LANGUAGE-v0.5.2.md)。
 
-Windows包：[v0.5.5 Release](https://github.com/walcracia/agent_bot_im/releases/tag/v0.5.5)。完整解压后运行`TeamRelay-win32-x64/TeamRelay.exe`；包只含客户端，后台仍用仓库的`environment/scripts/start.ps1`。构建和验收见[v0.5.5报告](outputs/VERIFICATION-v0.5.5.md)。
+Windows包：[v0.5.6 Release](https://github.com/walcracia/agent_bot_im/releases/tag/v0.5.6)。完整解压后运行`TeamRelay-win32-x64/TeamRelay.exe`；包只含客户端，后台仍用仓库的`environment/scripts/start.ps1`。构建和验收见[v0.5.6报告](outputs/VERIFICATION-v0.5.6.md)。
 
 在已跟踪项目的聊天里，可以直接说：
 
@@ -20,6 +20,8 @@ Windows包：[v0.5.5 Release](https://github.com/walcracia/agent_bot_im/releases
 明确问句直接查业务数据；其他QA表达由只读AI识别意图，再在当前聊天已授权项目内执行。不清楚项目或缺分析编号时会追问。查询不会重做旧失败任务，失败也不会答成“没有Bug”。支持的时间范围是最近N天，省略时为7天；尚不支持的日历范围会请你说明天数。设计和验收见[自然问句分流](workspace/docs/TRIGGER-INTENT-v0.5.5.md)。
 
 ## 产品定位：统一业务入口与任务路由中心
+
+QA 登录恢复：后台优先无感续登，确实需要登录时会暂停 QA 查询，并在绑定聊天里提醒一次。管理员点击“重新登录”或发送“登录QA”后才打开一轮登录；完成后沿原检查点恢复。普通成员会看到联系管理员的提示。网络或 VPN 故障不会触发微软登录弹窗，其他聊天功能照常。实现和当前验收状态见 [v0.5.6 登录设计](workspace/docs/QA-LOGIN-v0.5.6.md) 及 [HANDOFF](workspace/docs/HANDOFF.md)。
 
 同频的目标是让团队在聊天里提出需求，或由业务系统的变化触发任务；后台识别要做什么、选择合适的Worker，再调用该业务需要的Agent、Skill与MCP，把结果和文件送回原聊天。日志分析、代码修改、业务查询可以接成不同的业务插件，各自保留自己的执行流程。普通聊天仍直接通信，不需要每条消息都调用模型。
 
@@ -130,7 +132,7 @@ Trigger身份包含来源、项目、问题、绑定结果群和内容版本。�
 
 QA日志业务是每轮软件迭代的必过项：真实授权读取Bug和附件，经聊天Trigger/Router、原插件Skill与当前Qwen4 Max/High完成分析，再确认聊天仅一条原结论+完整TXT、成员认证下载的原文/大小/SHA正确。单测、连接ping、旧版本收据或paused/partial不算本轮通过。原插件保存PNG但不做OCR，不另加视觉分析流程。
 
-开发者显式运行`environment/scripts/verify-qa-live.mjs --live --send`，提供当前本机config/state/accounts-file、已授权任务ID、忽略output和原安装plugin路径；消息只触发一次。完成后同参`--live --check`只核验不重跑模型，生成与当前产品版本/运行源指纹绑定的`qa-live-receipt.json`。`deliver-windows.ps1 -QaReceipt <该收据>`会重读原生证据、附件/报告hash再允许打包；旧版本、改过源或缺阶段均拒绝。离线`verify.ps1`继续不调用模型。具体范围见[QA-MVP-v0.5.4](workspace/docs/QA-MVP-v0.5.4.md)。
+开发者显式运行`environment/scripts/verify-qa-live.mjs --live --send`，提供当前本机config/state/accounts-file、已授权任务ID、忽略output和原安装plugin路径；消息只触发一次。完成后同参`--live --check`只核验不重跑模型，生成与当前产品版本/运行源指纹绑定的`qa-live-receipt.json`。`deliver-windows.ps1 -QaReceipt <该收据> -NativeReportPath <本轮cua-driver实际桌面报告>`会重读原生证据、附件/报告hash和实际EXE观察证据；旧版本、改过源或缺阶段均拒绝。桌面报告须包含当前EXE的hash、实际检查项及保存在本项目验证目录的证据hash；打包入口不自动调用旧Playwright或切换前台。已有包用`-VerifyOnly`核验，不覆盖版本化产物。离线`verify.ps1`继续不调用模型。具体范围见[QA-MVP-v0.5.4](workspace/docs/QA-MVP-v0.5.4.md)。
 
 ### 聊天只展示结论，完整报告下载阅读
 

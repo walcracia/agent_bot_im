@@ -97,8 +97,10 @@ export function triageWindow(text = '') {
 
 /** Coordination only: no Git operations, shell, model calls or Desktop private HTTP routes. */
 export class SuperTriage {
-  constructor({ coordinator, adapter, sourceFactory, worker, intentClassify, options = {} }) {
+  constructor({ coordinator, adapter, sourceFactory, worker, intentClassify, auth, options = {} }) {
     this.c = coordinator; this.adapter = adapter; this.worker = worker;
+    this.auth = auth;
+    auth?.bind({ getState: () => this.data?.triage?.auth ?? { state: 'ready', episode: 0 }, onRequired: code => this.requireAuthentication(code) });
     this.intentRouter = new QaIntentRouter({ classify: intentClassify });
     this.options = { enabled: true, sourceId: 'qa', bindings: [], adminSenderIds: [], maxWorkers: 1,
       pollMilliseconds: 60000, ...options };
@@ -117,6 +119,9 @@ export class SuperTriage {
     data.triage ??= { version: 1, bindings: [], qa: {}, issueTasks: {}, budget: { total: 0, days: {}, reservations: {} } };
     const state = data.triage;
     if (state.version !== 1 || !Array.isArray(state.bindings) || !state.qa || !state.issueTasks || !state.budget) throw fail('TRIAGE_INVALID_STATE');
+    state.auth ??= { state: 'ready', episode: 0 };
+    if (!['ready', 'login_required', 'logging_in'].includes(state.auth.state) || !Number.isSafeInteger(state.auth.episode) || state.auth.episode < 0) throw fail('TRIAGE_INVALID_AUTH_STATE');
+    if (state.auth.state === 'logging_in') state.auth.state = 'login_required';
     state.budget.days ??= {}; state.budget.reservations ??= {}; state.budget.total ??= 0;
     if (!Number.isSafeInteger(state.budget.total) || state.budget.total < 0 || Array.isArray(state.budget.days)
       || Array.isArray(state.budget.reservations) || Object.values(state.budget.days).some(value => !Number.isSafeInteger(value) || value < 0)) throw fail('TRIAGE_INVALID_STATE');
@@ -148,6 +153,7 @@ export class SuperTriage {
   }
   #bindings(data = this.data) { return data.triage.bindings.filter(binding => binding.enabled && this.options.enabled); }
   #binding(task, data = this.data) { return this.#bindings(data).find(binding => same(binding.sourceId, task.sourceId) && same(binding.projectId, task.projectId) && same(binding.conversationId, task.conversationId)); }
+  #requireReady() { if (this.data.triage.auth.state !== 'ready') throw fail('QA_AUTH_REQUIRED'); }
   #chatAllowed(conversationId, conversations) {
     return this.options.enabled && this.c.config.conversationIds.some(id => same(id, conversationId))
       && conversations?.some(chat => same(chat.id, conversationId) && chat.members?.some(member => same(member.id, this.c.bot.id) && member.is_bot));
@@ -161,12 +167,19 @@ export class SuperTriage {
       && (!task.requesterId || this.#humanAllowed(task.requesterId, task.conversationId, conversations));
   }
   eligible(task) {
-    return !this.stopping && !this.c.stopping && kind(task) && task.status === 'queued' && !task.stopRequested && !task.uncertain
+    return !this.stopping && !this.c.stopping && this.data.triage.auth.state === 'ready' && kind(task) && task.status === 'queued' && !task.stopRequested && !task.uncertain
       && [...this.c.active.values()].filter(run => kind(this.data.tasks[run.id])).length < this.options.maxWorkers;
   }
   captureIm(data, event, originalReference, originalThread) {
     if (!this.options.enabled || !this.#humanAllowed(event.sender?.id, event.conversation_id, this.c.conversations)) return false;
     const value = String(event.text ?? '').trim().replace(/^@[A-Za-z0-9_.-]+\s+/u, '').replace(/[。！!]+$/u, '');
+    if (/^(?:重新)?登录\s*QA$/iu.test(value) && this.#bindings(data).some(binding => same(binding.conversationId, event.conversation_id))) {
+      const entry = data.inbox[`im:${event.id}`];
+      if (!entry) throw fail('TRIAGE_MISSING_INTAKE');
+      entry.trigger = { triggerId: `im:${event.id}`, sourceKind: 'im', eventKind: 'authentication.requested', request: 'login',
+        conversationId: event.conversation_id, requesterId: event.sender.id, observedAt: event.created_at ?? this.now(), text: value };
+      return true;
+    }
     const bind = /^(跟踪项目|停止跟踪项目)\s+([A-Za-z0-9][A-Za-z0-9_-]{0,79})$/u.exec(value);
     const pasted = /^([A-Za-z][A-Za-z0-9_-]{0,79}-\d+)$/u.exec(value);
     const request = /^(分析|重新分析|重分析)\s+([A-Za-z][A-Za-z0-9_-]{0,79}-\d+)(?=\s|$)([\s\S]*)$/u.exec(value)
@@ -204,7 +217,7 @@ export class SuperTriage {
     return { reference: ref, threadReference: qaThread, imThreadReference: imThread };
   }
   async pollSources() {
-    if (this.polling || this.stopping || !this.options.enabled) return;
+    if (this.polling || this.stopping || !this.options.enabled || this.data.triage.auth.state !== 'ready') return;
     this.polling = true;
     try {
       const conversations = await this.c.api.request('/api/conversations'); this.c.conversations = structuredClone(conversations);
@@ -228,6 +241,7 @@ export class SuperTriage {
               nextPollAt: new Date(Date.parse(this.now()) + this.options.pollMilliseconds).toISOString() };
           });
         } catch (cause) {
+          if (cause.code === 'QA_AUTH_REQUIRED') { await this.requireAuthentication(cause.code); break; }
           await this.c.transaction(data => {
             const previous = data.triage.qa[key] ?? {};
             data.triage.qa[key] = { ...previous, status: 'error', error: safeError(cause), failures: (previous.failures ?? 0) + 1,
@@ -252,6 +266,7 @@ export class SuperTriage {
         && trigger.issueNo.toUpperCase().startsWith(String(item.projectCode).toUpperCase() + '-'));
       if (matches.length !== 1) return result;
       binding = matches[0];
+      this.#requireReady();
       const issue = await this.adapter.getIssue({ projectId: binding.projectId, no: trigger.issueNo });
       if (!issue || !same(issue.projectId, binding.projectId) || issue.no !== trigger.issueNo) return result;
       issue.attachments = await this.adapter.listFiles(issue);
@@ -267,6 +282,7 @@ export class SuperTriage {
       for (const original of batch) {
         await this.c.transaction(data => { if (data.inbox[original.key]?.status === 'pending') data.inbox[original.key].status = 'routing'; });
         try {
+          if (original.trigger.request === 'login') { await this.#login(original); continue; }
           const candidate = original.trigger.request === 'semantic' ? await this.#semantic(original) : original.trigger;
           if (!candidate) continue;
           const trigger = await this.#resolve(candidate);
@@ -276,6 +292,13 @@ export class SuperTriage {
           if (!Array.isArray(decisions) || decisions.length !== 1) throw fail('TRIAGE_INVALID_ROUTE');
           await this.#apply(original.key, trigger, decisions[0]);
         } catch (cause) {
+          if (cause.code === 'QA_AUTH_REQUIRED') {
+            await this.requireAuthentication(cause.code);
+            await this.c.transaction(data => { const item = data.inbox[original.key]; if (item && item.status !== 'routed') {
+              item.status = 'waiting_auth'; item.authEpisode = data.triage.auth.episode; item.error = 'QA_AUTH_REQUIRED';
+            } });
+            continue;
+          }
           await this.c.transaction(data => {
             const item = data.inbox[original.key]; if (!item || item.status === 'routed') return;
             item.status = 'failed'; item.error = safeError(cause); item.attempts++;
@@ -287,6 +310,90 @@ export class SuperTriage {
       }
       this.c.kick();
     } finally { this.routing = false; }
+  }
+  #authNotice(data, state, conversationId, text, suffix = 'needed') {
+    const key = `triage-auth:${state.episode}:${conversationId}:${suffix}`;
+    this.#outbox(data, { key, text, conversationId, category: 'auth' });
+    data.outbox[`${key}:0`].authEpisode = state.episode;
+    data.outbox[`${key}:0`].authState = state.state;
+    data.outbox[`${key}:0`].clientId = `teamplay-qa-auth-${suffix === 'failed' ? 'needed' : suffix}-${hash(key).slice(0, 32)}`;
+  }
+  async requireAuthentication(code = 'QA_AUTH_REQUIRED') {
+    if (this.stopping || this.c.stopping || code !== 'QA_AUTH_REQUIRED') return;
+    await this.c.transaction(data => {
+      const state = data.triage.auth;
+      if (state.state === 'logging_in') return;
+      if (state.state === 'ready') { state.episode++; state.since = this.now(); }
+      state.state = 'login_required'; state.error = code;
+      for (const conversationId of new Set(this.#bindings(data).map(binding => binding.conversationId)))
+        this.#authNotice(data, state, conversationId, '缺陷系统需要重新登录，自动检查已暂停。');
+    });
+    this.c.kick();
+  }
+  async #login(original) {
+    const trigger = original.trigger;
+    const allowed = () => this.options.adminSenderIds.some(id => same(id, trigger.requesterId))
+      && this.#humanAllowed(trigger.requesterId, trigger.conversationId, this.c.conversations)
+      && this.#bindings().some(binding => same(binding.conversationId, trigger.conversationId));
+    if (allowed() && this.data.triage.auth.state === 'ready' && this.auth?.check) {
+      try { await this.auth.check(); }
+      catch (cause) {
+        if (cause.code === 'QA_AUTH_REQUIRED') await this.requireAuthentication(cause.code);
+        else {
+          await this.c.transaction(data => {
+            data.inbox[original.key].status = 'routed'; data.inbox[original.key].decision = { action: 'login', taskKind: 'qa-auth' };
+            this.#notice(data, trigger, '暂时无法连接缺陷系统，请确认公司网络后再试。', `triage-login-check:${original.key}`);
+          });
+          return;
+        }
+      }
+    }
+    let start = false, episode;
+    await this.c.transaction(data => {
+      const item = data.inbox[original.key]; item.status = 'routed'; item.decision = { action: 'login', taskKind: 'qa-auth' };
+      if (!allowed()) { this.#notice(data, trigger, '请联系管理员重新登录缺陷系统。', `triage-login-denied:${original.key}`); return; }
+      const state = data.triage.auth;
+      if (state.state === 'ready') { this.#notice(data, trigger, '缺陷系统目前已连接。', `triage-login-ready:${original.key}`); return; }
+      if (this.loginJob || this.auth?.loggingIn || state.state === 'logging_in') return;
+      if (!this.auth?.authenticate) { this.#notice(data, trigger, '暂时无法打开登录，请管理员检查后台连接。', `triage-login-unavailable:${original.key}`); return; }
+      state.state = 'logging_in'; state.loginStartedAt = this.now(); episode = state.episode; start = true;
+      this.#authNotice(data, state, trigger.conversationId, '请在打开的页面完成登录。', 'opening');
+    });
+    if (!start) return;
+    this.loginJob = this.#authenticate(episode).finally(() => { this.loginJob = null; });
+    this.loginJob.catch(() => {});
+  }
+  async #authenticate(episode) {
+    try {
+      await this.auth.authenticate();
+      if (this.stopping || this.c.stopping) return;
+      await this.c.transaction(data => {
+        const state = data.triage.auth;
+        if (state.episode !== episode || state.state !== 'logging_in') return;
+        state.state = 'ready'; state.lastSuccessAt = this.now(); delete state.error;
+        for (const item of Object.values(data.inbox)) if (item.status === 'waiting_auth' && item.authEpisode === episode) {
+          item.status = 'pending'; delete item.error;
+        }
+        for (const task of Object.values(data.tasks)) if (kind(task) && task.status === 'waiting_auth' && task.authEpisode === episode
+          && task.failure?.modelStarted === false && task.lastRunStopped === true && !task.uncertain && !task.stopRequested) {
+          task.status = 'queued'; task.updatedAt = this.now(); delete task.error; this.#taskNode(data, task);
+        }
+        for (const record of Object.values(data.triage.qa)) { delete record.nextPollAt; record.failures = 0; }
+        for (const conversationId of new Set(this.#bindings(data).map(binding => binding.conversationId)))
+          this.#authNotice(data, state, conversationId, '登录成功，自动检查已恢复。', 'restored');
+      });
+      this.c.kick();
+    } catch (cause) {
+      if (this.stopping || this.c.stopping) return;
+      await this.c.transaction(data => {
+        const state = data.triage.auth;
+        if (state.episode !== episode) return;
+        state.state = 'login_required'; state.error = safeError(cause);
+        for (const conversationId of new Set(this.#bindings(data).map(binding => binding.conversationId)))
+          this.#authNotice(data, state, conversationId, '登录尚未完成，自动检查仍在等待。需要时可再次点击重新登录。', 'failed');
+      });
+      this.c.kick();
+    }
   }
   async #semantic(original) {
     const event = original.event, trigger = original.trigger;
@@ -321,6 +428,7 @@ export class SuperTriage {
       return resolved;
     }
     if (!['recent_issues', 'analysis_status'].includes(decision.kind)) throw fail('TRIAGE_INVALID_INTENT');
+    if (decision.kind === 'recent_issues') this.#requireReady();
     const request = Object.fromEntries(Object.entries(decision).filter(([, value]) => value !== null));
     const result = await executeQaQuery({ adapter: this.adapter, binding, request,
       tasks: Object.values(this.data.tasks), pollRecord: this.data.triage.qa[bindingKey(binding)], now: () => new Date(this.now()) });
@@ -377,7 +485,7 @@ export class SuperTriage {
       if (['status', 'details'].includes(decision.action)) {
         if (!task || !this.authorized(task)) throw fail('TRIAGE_AUTH_REVOKED');
         const body = decision.action === 'details' ? task.reportText || '尚无完整分析，等待补充资料或完成分析。'
-          : `${task.externalIssueNo}：${({ queued: '排队中', preparing: '正在检查日志', running: '正在分析', waiting_input: '需要补充', waiting_log: '等待日志', paused: '已暂停', completed: '分析完成', partial: '已有初排线索', cancelled: '已停止' })[task.status] || '处理中'}。`;
+          : `${task.externalIssueNo}：${({ queued: '排队中', preparing: '正在检查日志', running: '正在分析', waiting_auth: '等待登录', waiting_input: '需要补充', waiting_log: '等待日志', paused: '已暂停', completed: '分析完成', partial: '已有初排线索', cancelled: '已停止' })[task.status] || '处理中'}。`;
         this.#outbox(data, { key: `triage-details:${key}`, text: `#${task.id} · 分析版本 ${task.reportRevision || '尚未生成'}\n${body}`, conversationId: task.conversationId,
           taskId: task.id, revision: task.reportRevision, category: 'details', requesterId: trigger.requesterId }); return;
       }
@@ -473,6 +581,7 @@ export class SuperTriage {
       await this.c.transaction(data => { data.inbox[key].status = 'routed'; data.inbox[key].decision = { action: 'ignore', reason: 'administrator_required' };
         this.#notice(data, trigger, '只有管理员可以更改跟踪项目。', `triage-admin:${key}`); }); return;
     }
+    this.#requireReady();
     const response = await this.adapter.listProjects({ search: trigger.projectCode });
     const matches = response?.data?.filter(project => String(project.code).toUpperCase() === trigger.projectCode.toUpperCase()) ?? [];
     if (matches.length !== 1 || response.count > response.data.length) throw fail('TRIAGE_AMBIGUOUS_PROJECT');
@@ -592,7 +701,7 @@ export class SuperTriage {
     try {
       await this.c.transaction(data => {
         const task = data.tasks[id];
-        if (!kind(task) || task.status !== 'queued' || task.stopRequested || task.uncertain || !this.authorized(task)) return;
+        if (!kind(task) || task.status !== 'queued' || task.stopRequested || task.uncertain || data.triage.auth.state !== 'ready' || !this.authorized(task)) return;
         task.status = 'preparing'; task.attempt++; task.includedRevision = task.inputRevision;
         task.startedAt = this.now(); task.updatedAt = this.now();
         if ((task.fileIds ?? []).some(value => !/^[1-9]\d*$/u.test(String(value)))) throw fail('TRIAGE_FILE_ID_INVALID');
@@ -632,6 +741,7 @@ export class SuperTriage {
         this.#storeResult(data, task, snapshot, result);
       });
     } catch (cause) {
+      if (cause.code === 'QA_AUTH_REQUIRED') await this.requireAuthentication(cause.code);
       await this.c.transaction(data => {
         const task = data.tasks[id]; if (!kind(task)) return;
         task.error = safeError(cause); task.updatedAt = this.now();
@@ -646,7 +756,10 @@ export class SuperTriage {
         this.#storeUsage(data, task, task.attempt, cause.usage ?? cause.execution?.usage);
         const stopped = cause.processTreeStopped === true || !run.modelReserved && !cause.modelStarted;
         task.lastRunStopped = stopped;
-        if (cause.code === 'TRIAGE_INPUT_CHANGED' && stopped && !task.stopRequested) { task.status = 'queued'; task.uncertain = false; }
+        if (cause.code === 'QA_AUTH_REQUIRED' && stopped && !run.modelReserved && !cause.modelStarted && !task.stopRequested) {
+          task.status = 'waiting_auth'; task.authEpisode = data.triage.auth.episode; task.uncertain = false;
+        }
+        else if (cause.code === 'TRIAGE_INPUT_CHANGED' && stopped && !task.stopRequested) { task.status = 'queued'; task.uncertain = false; }
         else if (task.stopRequested && stopped) { task.status = task.pauseRequested ? 'paused' : 'cancelled'; task.uncertain = false; }
         else { task.status = 'paused'; task.uncertain = !stopped || run.modelReserved || Boolean(cause.modelStarted); }
         this.#taskNode(data, task);
@@ -675,6 +788,8 @@ export class SuperTriage {
     if (hash(item.text) !== item.bodyHash) return 'pause';
     const chat = item.event?.conversation_id;
     if (!this.#chatAllowed(chat, conversations)) return 'pause';
+    if (item.category === 'auth') return item.authEpisode === this.data.triage.auth.episode && item.authState === this.data.triage.auth.state
+      && this.#bindings().some(binding => same(binding.conversationId, chat)) ? 'send' : 'drop';
     if (item.controlAck) return this.#humanAllowed(item.requesterId, chat, conversations) ? 'send' : 'pause';
     const task = this.data.tasks[item.taskId];
     if (!task || !kind(task) || !same(task.conversationId, chat)) return 'drop';

@@ -4,6 +4,7 @@ param(
   [string]$PythonPath,
   [string]$ToolchainWorkspace,
   [string]$QaReceipt,
+  [string]$NativeReportPath,
   [switch]$VerifyOnly
 )
 # Build and verify a client-only Windows release. Existing versioned artifacts are never overwritten.
@@ -69,18 +70,30 @@ if (!$VerifyOnly) {
 }
 & $PythonPath (Join-Path $PSScriptRoot 'verify-desktop-zip.py') --archive $archive --checksum $checksum
 if ($LASTEXITCODE) { throw 'Portable ZIP CRC/manifest/file-hash verification failed.' }
-& $PythonPath (Join-Path $PSScriptRoot 'verify-desktop-native.py') --exe $executable --output-dir $nativeVerification --node $NodePath
-if ($LASTEXITCODE) { throw 'Real packaged Electron verification failed; preserve evidence and fix before delivery.' }
-$nativeReport = Get-Content -LiteralPath (Join-Path $nativeVerification 'native-report.json') -Raw | ConvertFrom-Json
-if ($nativeReport.status -ne 'passed') { throw 'Native desktop report did not confirm completion.' }
+if (!$NativeReportPath) { throw '请先通过 cua-driver 后台验证实际客户端，再传入 -NativeReportPath；不自动改用旧 Playwright/前台测试。' }
+$NativeReportPath = (Resolve-Path -LiteralPath $NativeReportPath).Path
+$verificationRoot = [IO.Path]::GetFullPath((Join-Path $projectRoot 'environment/verification')) + [IO.Path]::DirectorySeparatorChar
+if (!$NativeReportPath.StartsWith($verificationRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Native report must stay in the project verification directory.' }
+$nativeReport = Get-Content -LiteralPath $NativeReportPath -Raw | ConvertFrom-Json
+if ($nativeReport.status -ne 'passed' -or $nativeReport.driver -ne 'cua-driver' -or $nativeReport.deliveryMode -ne 'background' -or
+    $nativeReport.version -ne $version -or $nativeReport.executableSha256 -ne $peReport.executableSha256 -or @($nativeReport.checks).Count -lt 3) {
+  throw 'Actual cua-driver background verification does not match this executable/version.'
+}
+foreach ($proof in $nativeReport.evidence) {
+  $proofPath = [IO.Path]::GetFullPath((Join-Path $projectRoot $proof.path))
+  if (!$proofPath.StartsWith($verificationRoot, [StringComparison]::OrdinalIgnoreCase) -or
+      (Get-FileHash -LiteralPath $proofPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $proof.sha256) { throw 'Native verification evidence differs or escapes the project.' }
+}
+if (@($nativeReport.evidence).Count -eq 0) { throw 'Native verification requires saved actual observations.' }
 $receipt = [ordered]@{
   status = 'passed'; version = $version; scope = 'Windows x64 client only; IM server and native Agents run separately.'
   executable = $executable; archive = $archive; checksum = $checksum
   bytes = (Get-Item -LiteralPath $archive).Length
   sha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-  checks = @('Current-version real QA Trigger/Router/download/original plugin/Qwen4 High and authenticated report download', 'ASAR exact allowlist and source bytes', 'PE x64 and product metadata', 'ZIP CRC, full manifest and every file hash', 'Packaged Electron against isolated IM, native tray, messaging and report download')
+  checks = @('Current-version real QA Trigger/Router/download/original plugin/Qwen4 High and authenticated report download', 'ASAR exact allowlist and source bytes', 'PE x64 and product metadata', 'ZIP CRC, full manifest and every file hash', 'Actual packaged Electron observations from the supplied cua-driver report')
   qaAcceptance = $qaAcceptance
   nativeChecks = $nativeReport.checks.Count
+  nativeObservations = @($nativeReport.checks)
 }
 [IO.File]::WriteAllText((Join-Path $verification 'delivery-report.json'), ($receipt | ConvertTo-Json -Depth 4), [Text.UTF8Encoding]::new($false))
 $receipt | ConvertTo-Json -Depth 4

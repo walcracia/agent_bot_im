@@ -397,6 +397,9 @@ export class SuperCoordinator {
             const result = await publishTriageArtifact({ api: this.api, item, root: businessModule.options.root,
               transaction: this.transaction.bind(this), beforeSend: businessModule.beforeSend.bind(businessModule) });
             if (result.paused) { await this.transaction(data => { data.outbox[item.key].status = result.verdict === 'drop' ? 'superseded' : 'paused'; }); continue; }
+          } else if (item.kind === 'log-triage' && item.category === 'auth' && item.clientId?.startsWith('teamplay-qa-auth-needed-')) {
+            if (!/^teamplay-qa-auth-needed-[a-f0-9]{32}$/u.test(item.clientId)) throw new Error('Invalid QA authentication notice identity.');
+            await this.api.request(`/api/conversations/${encodeURIComponent(item.event.conversation_id)}/messages`, { text: item.text, client_id: item.clientId });
           } else await this.api.reply({ ...item.event, id: typeof item.event.id === 'number' ? item.event.id : 'supervisor' }, item.text, `super-${createHash('sha256').update(item.key).digest('hex').slice(0, 32)}`);
           await this.transaction(data => { data.outbox[item.key].status = 'sent'; data.outbox[item.key].sentAt = this.now(); });
         } catch (error) {

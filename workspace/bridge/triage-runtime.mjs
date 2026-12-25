@@ -6,6 +6,7 @@ import { LogTriageWorker } from './log-triage-worker.mjs';
 import { triageModelEnvironment } from './triage-model.mjs';
 import { DshSkillRunner } from './dsh-skill-runner.mjs';
 import { SkillExecutionService } from './skill-execution.mjs';
+import { QaAuthSession } from './qa-auth-session.mjs';
 
 /** The only autonomous source transport; credentials never reach the report process. */
 export async function createTriageRuntime(options, harness) {
@@ -19,7 +20,8 @@ export async function createTriageRuntime(options, harness) {
     Object.assign(env, contents);
   }
   const client = new QaMcpClient({ ...options.mcp, env });
-  const adapter = new QaAdapter({ client, ...options.sourceLimits });
+  const auth = new QaAuthSession(client);
+  const adapter = new QaAdapter({ client: auth, ...options.sourceLimits });
   const { executionLimits: _legacyLimits, ...reportHarness } = harness ?? {};
   const runner = new DshSkillRunner({ harness: { ...reportHarness, modelSelection: options.modelSelection }, root: join(options.root, 'agent-runs'), timeoutMs: 0 });
   const executionService = new SkillExecutionService({ backend: options.backend ?? 'dsh', runner, root: options.root });
@@ -27,7 +29,7 @@ export async function createTriageRuntime(options, harness) {
     python: options.python, downloadOrigins: options.allowedDownloadOrigins, limits: { runTimeoutMs: 0 }, executionService });
   const sourceStop = new AbortController();
   return {
-    adapter, worker,
+    adapter, worker, auth,
     sourceFactory: settings => {
       const source = new QaSource(settings);
       return { poll: checkpoint => source.poll(checkpoint, { signal: sourceStop.signal, timeoutMs: options.scanTimeoutMs ?? 180000 }) };

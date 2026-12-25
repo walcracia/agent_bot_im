@@ -635,6 +635,19 @@ time,.conversation-time,.file-size {
 .message.pending .bubble {
   opacity:.7;
 }
+.qa-auth-button {
+  display:inline-flex;
+  flex-direction:row-reverse;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  margin-top:10px;
+}
+.qa-auth-help {
+  margin-top:8px;
+  color:var(--muted);
+  font-size:13px;
+}
 .message-error {
   display:flex;
   align-items:center;

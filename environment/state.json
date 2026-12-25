@@ -1,29 +1,24 @@
 {
-  "version": "0.5.5",
+  "version": "0.5.6",
   "verified": [
-    "26 Python/9 desktop/540 bridge serial with 0 skipped/16 mocked startup and syntax all passed",
-    "Original missed147 answered; native Chinese Qwen4Max High intent149 and local status150 replied once without creating analysis",
-    "Current-source QA153 original Skill1.3.2 Qwen4Max High completed r5 attempt7; original conclusion and TXT member download hash passed",
-    "Windows0.5.5 ASAR16/12 source exact, PE/ZIP74 full hashes and actual native8 passed"
+    "562 bridge serial (0 skipped), 26 Python, 13 desktop, 16 mocked startup passed; later targeted auth URL64/callback31/provider shape43 passed",
+    "Actual native silent/auth URL contract verified without browser; shared waiting_auth/login singleflight tested",
+    "User manual SSO completed and Qwen4Max permission restored; current-source original Skill QA completed with one Qwen4Max High request and authenticated original TXT download",
+    "Windows0.5.6 ASAR16/12 source exact, PE/ZIP74 full hash, actual cua-driver login UI6 and official delivery gate passed"
   ],
-  "desktop": "outputs/desktop-v0.5.5/TeamRelay-win32-x64",
+  "desktop": "outputs/desktop-v0.5.6/TeamRelay-win32-x64",
   "project": "agent-bot-im",
   "github": {
     "repository": "https://github.com/walcracia/agent_bot_im",
     "branch": "main",
-    "source_version": "0.5.5",
-    "release_tag": "v0.5.5",
-    "source_pushed": true,
-    "release_published": true,
-    "delivery_status": "Main and annotated source tag object/peel confirmed; official Release two assets uploaded with exact sizes/digests",
-    "release_url": "https://github.com/walcracia/agent_bot_im/releases/tag/v0.5.5",
-    "release_commit": "9b2aa31a484a4147feb014f3cde65942c66b6db8",
-    "source_commit": "9b2aa31a484a4147feb014f3cde65942c66b6db8",
-    "annotated_tag_object": "38ab77aff9b8574302178e3bcc512760b069410b",
-    "handoff_tag": "v0.5.5-handoff.1",
-    "windows_zip_sha256": "c25853aa994f72fc30eeb9935265ad2ec28b874dd2ca4c191459fb4553abdca4",
-    "checksum_sha256": "8e3a7c28bcc8bcb17ea4d1220fb2ff1378dd216de80b3a5cbf30e457d2915dc5",
-    "release_id": 457601539
+    "source_version": "0.5.6",
+    "release_tag": "v0.5.6",
+    "source_pushed": false,
+    "release_published": false,
+    "delivery_status": "Verified current-source QA and Windows; commit/tag/upload pending",
+    "release_url": "https://github.com/walcracia/agent_bot_im/releases/tag/v0.5.6",
+    "windows_zip_sha256": "e366fa9a5cd29cafda1d645fedd5e610e354f19a80385dbafc802a957597fc36",
+    "checksum_sha256": "0068744c4622e00f5eea622c3c6f8b444496f04f6692204b5c27f6d20e206822"
   },
   "known_failures": [
     "Initial Pi native review lacked a native MCP tool event because default MCP exposure was not directly declared; fixed and purposeful native retest passed",
@@ -40,13 +35,18 @@
       "version": "0.5.5",
       "scope": "verification attempts",
       "status": "First parallel539 had one recovered CIM registration failure, exact retest passed, precise original cause unavailable; second parallel540 had15 resource/process failures including explicit PowerShell OOM. Final serial540/540 passed unchanged assertions; raw failed logs preserved."
+    },
+    {
+      "version": "0.5.6",
+      "scope": "manual auth/model acceptance",
+      "status": "Native cmd launcher URL truncation and callback timeout fixed; actual SDK reason.failure diagnostic corrected; three failed provider requests retained (latest403 AccessDenied.Unpurchased). User restored Qwen4Max permission, new explicit original-Skill acceptance succeeded. Initial stop check raced normal listener exit; no force or lock deletion, next verified stop succeeded."
     }
   ],
   "pending": [
     "Future scope: old coding A1/A2, arbitrary project automatic publication, OpenCode and OS sandbox remain outside this completed iteration"
   ],
-  "updated_at": "2026-11-25T03:10:12.492775+00:00",
-  "stage": "v0.5.5 verified, source/tag and Windows Release remotely confirmed",
+  "updated_at": "2026-12-25T03:37:56.074972+00:00",
+  "stage": "v0.5.6 real QA and Windows verified; source/tag/Release pending upload",
   "local_url": "http://127.0.0.1:18200",
   "historical_verification": {
     "github": {
@@ -77,14 +77,14 @@
     ]
   },
   "current_checkout": {
-    "date": "2026-11-25",
+    "date": "2026-12-25",
     "project_root": "D:\\Work\\codexproj\\agent-IM",
-    "source_base_commit": "715b2887a263926066e89b186a5f1fa8c720628f",
-    "source_version": "0.5.5",
+    "source_base_commit": "dbdd973c006b722b72af052861f612c62f1c8e24",
+    "source_version": "0.5.6",
     "python": "3.12.16",
     "node": "24.19.0 project-local",
-    "service_started": true,
-    "local_chat_listener_running": true,
+    "service_started": false,
+    "local_chat_listener_running": false,
     "formal_watchdog_started": false,
     "coding_enabled_in_pilot": false,
     "qa_trigger_route_implemented": true,
@@ -92,12 +92,11 @@
     "qa_business_data_queried": true,
     "qa_project_binding": "One user-selected project/chat; exact mapping ignored locally",
     "qa_baseline_issues": 231,
-    "qa_live_result_status": "completed_current_source_r5",
+    "qa_live_result_status": "completed_current_source_r9_isolated_acceptance",
     "qa_real_completed_model_report": true,
     "qa_agent_sessions": 1,
     "qa_real_provider_requests": 1,
     "qa_real_task_tool_calls": 0,
-    "qa_evidence_lines_read": 759,
     "qa_artifacts_sent": true,
     "qa_artifacts_authenticated_downloads_verified": true,
     "qa_recovery_extra_model_requests": 0,
@@ -105,13 +104,12 @@
     "dsh_installation_modified": false,
     "cloud_security_implemented": false,
     "desktop_built": true,
-    "desktop_compatible_version": "0.5.5",
-    "verification_report": "outputs/VERIFICATION-v0.5.5.md",
+    "desktop_compatible_version": "0.5.6",
+    "verification_report": "outputs/VERIFICATION-v0.5.6.md",
     "observation_only": true,
     "default_startup_bound": true,
-    "source_pushed": true,
-    "qa_real_provider_requests_total_this_iteration": 1,
-    "qa_report_evidence_references": "Current original plugin recipe and prompt parity; ZIP+PNG hashes; 759 evidence lines",
+    "source_pushed": false,
+    "qa_real_provider_requests_total_this_iteration": 4,
     "qa_user_paused": false,
     "generic_business_enabled": true,
     "real_native_agents_verified": [
@@ -119,32 +117,30 @@
     ],
     "assistant_display_name": "同频助手",
     "dsh_reasoning_effort": "high",
-    "windows_zip": "outputs/TeamRelay-v0.5.5-windows-x64.zip",
-    "windows_zip_sha256": "c25853aa994f72fc30eeb9935265ad2ec28b874dd2ca4c191459fb4553abdca4",
+    "windows_zip": "outputs/TeamRelay-v0.5.6-windows-x64.zip",
+    "windows_zip_sha256": "e366fa9a5cd29cafda1d645fedd5e610e354f19a80385dbafc802a957597fc36",
     "all_agents_model": "qwen4-max",
     "all_agents_reasoning_effort": "high",
     "qa_model_selection_updated": true,
-    "native_desktop_results_visible": true,
+    "native_desktop_results_visible": "Current cua-driver login UI observed; historical three-agent desktop visibility remains v0.5.3",
     "hermes_failed_session_native_resume_issue": "Old failed test explicitly cancelled; independent new happy-path task completed; exact native issue retained in report",
     "qa_mvp_gate_verified": true,
-    "qa_mvp_source_sha256": "84675b019eda111f5e1a22c55045547b052eb57a6f74b61d467959c0d4df82c1",
-    "product_release_commit": "53c14b14c817737b6b82a2ac01312bbf7b77bec2",
-    "product_annotated_tag": "v0.5.4",
-    "product_tag_object": "f1ba60508a15f5cf7d8cf5032e7b3288c29f2131",
+    "qa_mvp_source_sha256": "3a987dba7d749cdfba39600861554f6b87817182170441ce2d79be81603c0670",
     "current_iteration_qa": {
-      "task": "T000001",
-      "inputRevision": 5,
-      "attempt": 7,
+      "inputRevision": 9,
+      "attempt": 11,
       "model": "qwen4-max",
       "reasoningEffort": "high",
       "providerRequests": 1,
-      "downloadBytes": 14802,
-      "downloadSha256": "5a48dd572dbde16ce79727cc7e8ba4756abc8509522cece6a2d01014906fd8b9",
-      "sourceSha256": "25cfac9447e137f65d90f0dc701735d0844ea2092307cede317be2127085e576",
-      "receiptSha256": "2b3cb5bf9fef6db959837399f80b8134cf3b7cc00427359fb7e9cf8821e27dd1"
+      "downloadBytes": 15472,
+      "downloadSha256": "4442dd634ac74abad657ecd9f19baaf4c34a937d9ff214ffe2cfa60a992bb2a1",
+      "sourceSha256": "3a987dba7d749cdfba39600861554f6b87817182170441ce2d79be81603c0670",
+      "receiptSha256": "c7aae1d6787539894f069e4bade99d6087b27c3692cb13ff9634be7e7a98ca06"
     },
-    "prior_three_agent_regression": "Native Pi/Hermes/Desktop broad verification is historical v0.5.3; this iteration validates DSH QA and QA intent, not new three-agent work.",
-    "source_commit": "9b2aa31a484a4147feb014f3cde65942c66b6db8"
+    "prior_three_agent_regression": "Pi/Hermes broad native verification is historical v0.5.3; current iteration validates DSH QA and actual login UI, not new three-agent work.",
+    "qa_polling_running": false,
+    "qa_real_failed_requests_preserved": 3,
+    "production_ledger_modified_in_acceptance": false
   },
   "previous_iteration_0_2_3": {
     "version": "0.2.3",
@@ -1136,9 +1132,9 @@
     }
   ],
   "source_work_in_progress": {
-    "version": "0.5.5",
-    "design": "workspace/docs/TRIGGER-INTENT-v0.5.5.md",
-    "stage": "complete, remotely delivered",
+    "version": "0.5.6",
+    "design": "workspace/docs/QA-LOGIN-v0.5.6.md",
+    "stage": "verified; not committed or released yet",
     "real_qa_main_flow_completed": true
   },
   "next_goal": {
@@ -1183,11 +1179,12 @@
     "offline_or_prior_version_cannot_substitute": true
   },
   "current_iteration": {
-    "version": "0.5.5",
-    "stage": "complete, remotely delivered",
-    "design": "workspace/docs/TRIGGER-INTENT-v0.5.5.md",
-    "verification": "environment/verification/v055/work-state.json",
-    "historicalRelease": "v0.5.4"
+    "version": "0.5.6",
+    "stage": "v0.5.6 real QA and Windows verified; source/tag/Release pending upload",
+    "design": "workspace/docs/QA-LOGIN-v0.5.6.md",
+    "verification": "outputs/VERIFICATION-v0.5.6.md",
+    "real_qa_main_flow_completed": true,
+    "production_polling_running": false
   },
   "delivery_history": {
     "0.5.4": {
@@ -1205,6 +1202,98 @@
       "handoff_tag": "v0.5.4-handoff.1",
       "windows_zip_sha256": "a8d51324abab401713a485823a4432e5e1e3484323d0cf851dc18035f9be8146",
       "checksum_sha256": "0ede0f3121fafb3c7794458a1e5f90c94edc8d35f0c3bc251c54cdc9598daa4b"
+    }
+  },
+  "previous_completed_iteration": {
+    "version": "0.5.5",
+    "verified": [
+      "26 Python/9 desktop/540 bridge serial with 0 skipped/16 mocked startup and syntax all passed",
+      "Original missed147 answered; native Chinese Qwen4Max High intent149 and local status150 replied once without creating analysis",
+      "Current-source QA153 original Skill1.3.2 Qwen4Max High completed r5 attempt7; original conclusion and TXT member download hash passed",
+      "Windows0.5.5 ASAR16/12 source exact, PE/ZIP74 full hashes and actual native8 passed"
+    ],
+    "github": {
+      "repository": "https://github.com/walcracia/agent_bot_im",
+      "branch": "main",
+      "source_version": "0.5.5",
+      "release_tag": "v0.5.5",
+      "source_pushed": true,
+      "release_published": true,
+      "delivery_status": "Main and annotated source tag object/peel confirmed; official Release two assets uploaded with exact sizes/digests",
+      "release_url": "https://github.com/walcracia/agent_bot_im/releases/tag/v0.5.5",
+      "release_commit": "9b2aa31a484a4147feb014f3cde65942c66b6db8",
+      "source_commit": "9b2aa31a484a4147feb014f3cde65942c66b6db8",
+      "annotated_tag_object": "38ab77aff9b8574302178e3bcc512760b069410b",
+      "handoff_tag": "v0.5.5-handoff.1",
+      "windows_zip_sha256": "c25853aa994f72fc30eeb9935265ad2ec28b874dd2ca4c191459fb4553abdca4",
+      "checksum_sha256": "8e3a7c28bcc8bcb17ea4d1220fb2ff1378dd216de80b3a5cbf30e457d2915dc5",
+      "release_id": 457601539
+    },
+    "current_checkout": {
+      "date": "2026-12-25",
+      "project_root": "D:\\Work\\codexproj\\agent-IM",
+      "source_base_commit": "dbdd973c006b722b72af052861f612c62f1c8e24",
+      "source_version": "0.5.6",
+      "python": "3.12.16",
+      "node": "24.19.0 project-local",
+      "service_started": false,
+      "local_chat_listener_running": false,
+      "formal_watchdog_started": false,
+      "coding_enabled_in_pilot": false,
+      "qa_trigger_route_implemented": true,
+      "qa_auto_source_enabled": true,
+      "qa_business_data_queried": true,
+      "qa_project_binding": "One user-selected project/chat; exact mapping ignored locally",
+      "qa_baseline_issues": 231,
+      "qa_live_result_status": "completed_current_source_r9_isolated_acceptance",
+      "qa_real_completed_model_report": true,
+      "qa_agent_sessions": 1,
+      "qa_real_provider_requests": 1,
+      "qa_real_task_tool_calls": 0,
+      "qa_artifacts_sent": true,
+      "qa_artifacts_authenticated_downloads_verified": true,
+      "qa_recovery_extra_model_requests": 0,
+      "new_policy_real_model_validated": true,
+      "dsh_installation_modified": false,
+      "cloud_security_implemented": false,
+      "desktop_built": true,
+      "desktop_compatible_version": "0.5.6",
+      "verification_report": "outputs/VERIFICATION-v0.5.6.md",
+      "observation_only": true,
+      "default_startup_bound": true,
+      "source_pushed": false,
+      "qa_real_provider_requests_total_this_iteration": 4,
+      "qa_user_paused": false,
+      "generic_business_enabled": true,
+      "real_native_agents_verified": [
+        "dsh"
+      ],
+      "assistant_display_name": "同频助手",
+      "dsh_reasoning_effort": "high",
+      "windows_zip": "outputs/TeamRelay-v0.5.6-windows-x64.zip",
+      "windows_zip_sha256": "e366fa9a5cd29cafda1d645fedd5e610e354f19a80385dbafc802a957597fc36",
+      "all_agents_model": "qwen4-max",
+      "all_agents_reasoning_effort": "high",
+      "qa_model_selection_updated": true,
+      "native_desktop_results_visible": "Current cua-driver login UI observed; historical three-agent desktop visibility remains v0.5.3",
+      "hermes_failed_session_native_resume_issue": "Old failed test explicitly cancelled; independent new happy-path task completed; exact native issue retained in report",
+      "qa_mvp_gate_verified": true,
+      "qa_mvp_source_sha256": "3a987dba7d749cdfba39600861554f6b87817182170441ce2d79be81603c0670",
+      "current_iteration_qa": {
+        "inputRevision": 9,
+        "attempt": 11,
+        "model": "qwen4-max",
+        "reasoningEffort": "high",
+        "providerRequests": 1,
+        "downloadBytes": 15472,
+        "downloadSha256": "4442dd634ac74abad657ecd9f19baaf4c34a937d9ff214ffe2cfa60a992bb2a1",
+        "sourceSha256": "3a987dba7d749cdfba39600861554f6b87817182170441ce2d79be81603c0670",
+        "receiptSha256": "c7aae1d6787539894f069e4bade99d6087b27c3692cb13ff9634be7e7a98ca06"
+      },
+      "prior_three_agent_regression": "Pi/Hermes broad native verification is historical v0.5.3; current iteration validates DSH QA and actual login UI, not new three-agent work.",
+      "qa_polling_running": false,
+      "qa_real_failed_requests_preserved": 3,
+      "production_ledger_modified_in_acceptance": false
     }
   }
 }

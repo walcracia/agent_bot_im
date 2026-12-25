@@ -64,6 +64,16 @@ test('zero total timeout and a service-verified dynamic source line reach the fi
   assert.equal(result.report.confidence, 'high'); assert.equal(result.files.length, 2);
 });
 
+test('expired metadata authorization keeps its typed code and records that the model never started', async t => {
+  const f = await fixture(t);
+  f.worker.adapter.getFile = async () => { throw Object.assign(new Error('Synthetic authentication required'), { code: 'QA_AUTH_REQUIRED' }); };
+  await assert.rejects(f.worker.run(snapshot()), cause => {
+    assert.equal(cause.code, 'QA_AUTH_REQUIRED'); assert.equal(cause.phase, 'download');
+    assert.equal(cause.modelStarted, false); assert.equal(cause.processTreeStopped, true); return true;
+  });
+  assert.equal(f.calls(), 0); assert.equal(f.requests(), 0);
+});
+
 test('the original plugin recipe owns all evidence selection and its full report survives the Worker without a second model', async t => {
   const f = await fixture(t); let calls = 0;
   const runner = { recipe: 'chery-qa-plugin', async runSkill(request) {

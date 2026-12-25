@@ -1,5 +1,30 @@
 # 当前接续状态
 
+## 2026-12-25 · v0.5.6真实QA及Windows已通过，待远端交付
+
+用户恢复Qwen4Max权限后，显式重分析样本r9/attempt11经真实Trigger/Router、QA授权与附件hash、原DSH插件Skill1.3.2/Qwen4MaxHigh完成；原生exit0、1请求约110.5秒，原聊天1条原结论+完整TXT，成员认证下载15472B/hash原文一致。当前源指纹3a987dba7d749cdfba39600861554f6b87817182170441ce2d79be81603c0670，真实收据SHA c7aae1d6787539894f069e4bade99d6087b27c3692cb13ff9634be7e7a98ca06，不能再重发验收。
+
+用户SSO已由原生兑换/QA验证/缓存收据证明成功，无需再打开微软登录。403由模型使用权限恢复解决，不变更Qwen4/High或Skill。三次旧失败保留；GET模型目录可读并不代表生成权限。562桥接串行/26Python/13桌面/16编排及后续64/31/43相关回归通过，实际cua-driver六项登录UI和v056EXE/ASAR/PE/ZIP74完整验证通过，正式-QaReceipt/-NativeReportPath门禁也已通过。详细验证与失败见outputs/VERIFICATION-v0.5.6.md。
+
+隔离配置/账本只验显式样本，生产账本未改。首次stop查询与正常退出竞争被身份保护拒绝，未强杀/删锁；再次实查listener正常stopped后关闭本项目server。正式自动巡检继续保持停止，不自动补跑旧Bug。v056便携目录/ZIP/SHA保持未覆盖，待本轮commit/annotated tag/push与Release远端确认；下方等待权限、旧登录链接及进行中是历史阶段。
+
+
+## 2026-12-25 · v0.5.6等待模型使用权限，微软登录已成功
+
+用户手动登录真实成功，login-manual-extended.json=status authenticated，原生兑换/QA只读验证/缓存保存已完成，不再打开微软登录。登录URL原cmd截断与五分钟callback过短均已修复；当前helper人工等待十五分钟。旧错误和超时保留，不能因浏览器成功页面单独认定QA授权，但本次已有完成收据。
+
+当前源免打扰/GUI验证已过：562串行桥接、26Python、13桌面、16编排；auth URL修复64相关回归、真实SDK failure字段补证43相关测试；实际cua-driver6项，用户一次同意正常窗口启动后所有动作仍后台。预备v056EXE/ZIP已生成，正式gate未过，不称已发布。
+
+真实MVP采用独立复制账本/配置，production原账本不动，原checkpoint保留且测试副本只延后source巡检，明确重分析一个样本。r6/attempt8、r7/attempt9因旧包装层丢provider细节而失败；各次均正常stop并以native failed/exit1/launcherExited和无PID证明终态后才允许显式再测，失败材料原样保留。真实DSH SDK字段是finish.reason.failure而非error，已按静态原包证据补私有脱敏记录。最新r8/attempt10/触发159得到明确403 AccessDenied.Unpurchased，Qwen4Max无使用权限；GET模型目录200与该生成权限不是一回事。不再盲目模型重试，不换型号/降High、不伪造报告。
+
+已直接请用户恢复Qwen4Max权限或更新DSH有权限的stored key，不要让用户发key。SSO/公司QA网络正常，无需再登录。隔离监听与服务器已正常停止，样本paused/uncertain保留；下一次明确继续前先核本轮native terminal再只更新隔离状态，勿自动重做旧真实任务。下一步：权限恢复→新目录真实MVP→正式Windows gate(-QaReceipt,-NativeReportPath)→commit/tag/push/Release。最新细节见v056/work-state.json，以下是阶段历史。
+
+## 2026-12-25 · v0.5.6登录免打扰进行中
+
+先读QA-LOGIN-v0.5.6，最新私有检查点environment/verification/v056/work-state.json。本机旧后台已停，未重启旧交互MCP。项目owned native1.0.5被动入口仅缓存+静默续期，实际预飞AUTH_REQUIRED无browser，共享session gate与持久waiting_auth/一次提醒/管理员显式singleflight登录已实施；UI固定按钮不清草稿。三个Agent已冻结源，root做最终整合/测试。
+
+用户已明确同意打开一次微软登录；仅一次client.authenticate正在等待，exec session41206，尚无login-once.json即未完成，禁止另开。全桥接串行exec49618进行中；v056预备EXE已构建（不是已交付），真实QA MVP/新cua-driver后台GUI/远端Release尚未完成。共享原生安装/真实缓存格式不改；用户新工具偏好已覆盖旧Playwright流程。Git direct HTTPS已可读且远端main仍dbdd973，旧20646代理失效；工作树有本轮改动，已fetch但不自动reset/stash。
+
 ## 2026-11-25 · v0.5.5已发布与最终接续
 
 源码9b2aa31a484a4147feb014f3cde65942c66b6db8与annotated v0.5.5对象38ab77aff9b8574302178e3bcc512760b069410b/peel已远端核对。正式Release ID457601539、draft=false，两资产uploaded且大小/digest等于本地：ZIP162325625B/SHA c25853aa994f72fc30eeb9935265ad2ec28b874dd2ca4c191459fb4553abdca4，SHA文本99B/digest8e3a7c28bcc8bcb17ea4d1220fb2ff1378dd216de80b3a5cbf30e457d2915dc5。下载https://github.com/walcracia/agent_bot_im/releases/tag/v0.5.5；本机EXE为outputs/desktop-v0.5.5/TeamRelay-win32-x64/TeamRelay.exe。

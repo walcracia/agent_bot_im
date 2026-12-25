@@ -1,4 +1,7 @@
 import { spawn } from 'node:child_process';
+import { basename, dirname, isAbsolute, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loginConfiguration, openLoginUrl, validateLoginUrl } from './qa-native-auth.mjs';
 
 export const QA_READ_TOOLS = Object.freeze(['projects_list', 'issues_list', 'issue_files', 'file_url', 'issue_comments', 'issue_process']);
 const allowed = new Set(QA_READ_TOOLS);
@@ -16,13 +19,24 @@ const numericId = value => {
   if (!/^[1-9]\d*$/u.test(id) || !Number.isSafeInteger(Number(id))) throw error('QA_INVALID_NUMERIC_ID');
   return Number(id);
 };
+const nativeEntry = fileURLToPath(new URL('./qa-native-entry.mjs', import.meta.url));
+const nativeMarkers = new Set(['QA_AUTH_REQUIRED', 'QA_AUTH_UNAVAILABLE']);
+const loginMarkers = new Set([...nativeMarkers, 'QA_AUTH_CALLBACK_BUSY', 'QA_AUTH_CALLBACK_INVALID', 'QA_AUTH_CONFIGURATION_REQUIRED', 'QA_NATIVE_UNSUPPORTED',
+  'QA_AUTH_URL_INVALID', 'QA_AUTH_TIMEOUT', 'QA_AUTH_CANCELLED', 'QA_AUTH_FAILED', 'QA_AUTH_EXCHANGE_FAILED', 'QA_AUTH_VERIFY_FAILED', 'QA_AUTH_CACHE_FAILED', 'QA_AUTH_LAUNCH_FAILED']);
+function nativePackage(args, cwd) {
+  if (args.length !== 1 || basename(args[0]) !== 'index.js' || basename(dirname(args[0])) !== 'dist') return null;
+  const root = dirname(dirname(isAbsolute(args[0]) ? args[0] : resolve(cwd ?? '.', args[0])));
+  return basename(root) === 'qa-server-mcp' ? root : null;
+}
 
 /** A local, trusted stdio command. Remote tool names never become executable commands. */
 export class QaMcpClient {
-  constructor({ command, args = [], cwd, env = {}, timeoutMs = 30000, maxResponseBytes = 2000000 } = {}) {
+  constructor({ command, args = [], cwd, env = {}, timeoutMs = 30000, maxResponseBytes = 2000000, nativePackagePath } = {}) {
     if (typeof command !== 'string' || !command.trim() || command.includes('\0') || !Array.isArray(args) || args.some(value => typeof value !== 'string' || value.includes('\0'))) throw error('QA_INVALID_COMMAND');
     if (!env || typeof env !== 'object' || Array.isArray(env) || Object.values(env).some(value => typeof value !== 'string')) throw error('QA_INVALID_ENV');
-    this.options = { command, args: [...args], cwd, env: { ...env }, timeoutMs: integer(timeoutMs, 'TIMEOUT', 1, 300000), maxResponseBytes: integer(maxResponseBytes, 'RESPONSE_LIMIT', 128, 16000000) };
+    if (nativePackagePath !== undefined && (typeof nativePackagePath !== 'string' || !isAbsolute(nativePackagePath) || /[\r\n\0]/u.test(nativePackagePath))) throw error('QA_INVALID_NATIVE_PACKAGE');
+    this.nativePackagePath = nativePackagePath ?? nativePackage(args, cwd);
+    this.options = { command, args: this.nativePackagePath ? [nativeEntry, '--native-package', this.nativePackagePath] : [...args], cwd, env: { ...env }, timeoutMs: integer(timeoutMs, 'TIMEOUT', 1, 300000), maxResponseBytes: integer(maxResponseBytes, 'RESPONSE_LIMIT', 128, 16000000) };
     this.pending = new Map(); this.nextId = 0; this.child = null; this.ready = false; this.closed = false; this.failure = null; this.starting = null;
   }
 
@@ -120,12 +134,16 @@ export class QaMcpClient {
     if (!args || typeof args !== 'object' || Array.isArray(args)) throw error('QA_MCP_INVALID_ARGUMENTS');
     await this.start();
     const result = await this.#request('tools/call', { name, arguments: args });
+    if (this.nativePackagePath && result?.isError) {
+      const message = result.content?.length === 1 && result.content[0]?.type === 'text' ? result.content[0].text : '';
+      const marker = /^Error: (QA_AUTH_REQUIRED|QA_AUTH_UNAVAILABLE)$/u.exec(message)?.[1];
+      if (nativeMarkers.has(marker)) throw error(marker);
+    }
     if (!result || result.isError || !Array.isArray(result.content) && !result.structuredContent) throw error('QA_MCP_TOOL_FAILED');
     return result;
   }
 
-  async close() {
-    this.closed = true;
+  async #closePassive() {
     const child = this.child, exited = this.exited;
     this.#fail(error('QA_MCP_CLOSED'), child);
     if (!child || !exited) return;
@@ -135,6 +153,76 @@ export class QaMcpClient {
       child.kill('SIGKILL');
       await Promise.race([exited, new Promise((_, reject) => { timer = setTimeout(() => reject(error('QA_MCP_CLOSE_TIMEOUT')), 1500); })]).finally(() => clearTimeout(timer));
     }
+  }
+  async reset() {
+    if (this.closed) throw error('QA_MCP_CLOSED');
+    await this.#closePassive();
+    this.failure = null; this.ready = false; this.starting = null;
+  }
+  async authenticate({ onLoginUrl } = {}) {
+    if (this.closed) throw error('QA_MCP_CLOSED');
+    if (!this.nativePackagePath) throw error('QA_AUTH_CONFIGURATION_REQUIRED');
+    if (this.authenticating) return this.authenticating;
+    let ready, rejectReady;
+    this.loginReady = new Promise((yes, no) => { ready = yes; rejectReady = no; });
+    this.loginReady.catch(() => {});
+    this.authenticating = (async () => {
+      await this.reset();
+      if (this.closed) throw error('QA_MCP_CLOSED');
+      const child = spawn(this.options.command, [nativeEntry, '--native-package', this.nativePackagePath, '--login'],
+        { cwd: this.options.cwd, env: this.options.env, shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+      this.authChild = child;
+      let output = '', stderr = '', malformed = false, final, pendingUrl, listening = false, presented = false, presentation;
+      const expected = loginConfiguration(this.options.env);
+      const present = () => {
+        if (!pendingUrl || !listening || presented) return;
+        presented = true;
+        presentation = Promise.resolve().then(() => onLoginUrl ? onLoginUrl(pendingUrl) : openLoginUrl(pendingUrl, this.options.env))
+          .then(() => ready({ status: 'login_required', url: pendingUrl }))
+          .catch(() => { final = { status: 'failed', code: 'QA_AUTH_LAUNCH_FAILED', phase: 'present' }; rejectReady(error(final.code)); child.kill(); });
+      };
+      child.stdout.on('data', bytes => {
+        if (Buffer.byteLength(output) + bytes.length > 4096) { malformed = true; child.kill(); return; }
+        output += bytes.toString('utf8');
+        while (output.includes('\n')) {
+          const end = output.indexOf('\n'), line = output.slice(0, end); output = output.slice(end + 1);
+          let message;
+          try { message = JSON.parse(line); } catch { malformed = true; child.kill(); return; }
+          if (message?.status === 'login_required' && Object.keys(message).sort().join('|') === 'status|url' && !pendingUrl) {
+            try { pendingUrl = validateLoginUrl(message.url, expected); } catch { final = { status: 'failed', code: 'QA_AUTH_URL_INVALID', phase: 'present' }; child.kill(); return; }
+            present();
+          } else if (['authenticated', 'failed'].includes(message?.status) && !final) final = message;
+          else { malformed = true; child.kill(); }
+        }
+      });
+      child.stderr.on('data', bytes => {
+        stderr = (stderr + bytes.toString('utf8')).slice(-4096);
+        if (stderr.split(/\r?\n/u).includes(`[qa-server-mcp] listening for login redirect on ${expected.azureRedirectUri}`)) { listening = true; present(); }
+      });
+      const result = await new Promise((yes, no) => {
+        child.once('error', () => no(error('QA_AUTH_UNAVAILABLE')));
+        child.once('close', exit => {
+          this.authChild = null;
+          if (this.closed) { no(error('QA_MCP_CLOSED')); return; }
+          const result = final;
+          if (!malformed && !output.trim() && exit === 0 && result?.status === 'authenticated' && Object.keys(result).length === 1) yes({ status: 'authenticated' });
+          else { const cause = error(loginMarkers.has(result?.code) ? result.code : 'QA_AUTH_UNAVAILABLE'); if (['authorize', 'exchange', 'verify', 'cache', 'present'].includes(result?.phase)) cause.phase = result.phase; rejectReady(cause); no(cause); }
+        });
+      });
+      await presentation;
+      this.failure = null; this.ready = false; return result;
+    })();
+    try { return await this.authenticating; } catch (cause) { rejectReady(cause); throw cause; } finally { this.authenticating = null; }
+  }
+  async close() {
+    this.closed = true;
+    const auth = this.authChild;
+    if (auth && auth.exitCode === null) {
+      auth.kill();
+      const timer = setTimeout(() => { if (auth.exitCode === null) auth.kill('SIGKILL'); }, 1500);
+      await this.authenticating?.catch(() => {}).finally(() => clearTimeout(timer));
+    }
+    await this.#closePassive();
   }
 }
 

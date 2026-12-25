@@ -343,3 +343,19 @@ Hermes原先401已精确证明native admission failed，只有自有viewer身份
 
 
 最终Git回执：产品源码9b2aa31和annotated v0.5.5已push/远端object与peel核对；Release457601539正式发布，两资产size/digest与本地一致。正常重复start复用服务与监听ready。此回执另用v0.5.5-handoff.1，不移动产品tag或重上传相同资产；具体SHA见HANDOFF/state。
+
+
+# 2026-12-25 · v0.5.6 QA登录免打扰实现中
+
+用户提供昨日微软登录反复弹出与QA轮询超时记录；当前真实listener已停止，未重启旧MCP。只读发现native qa-server-mcp1.0.5没有禁用interactive选项，静默续登失败直接原生openBrowser；冻结QA-LOGIN设计。三开发Agent分担native静默入口、共享认证状态/恢复、UI固定重登录按钮；root统一连接gate、真实验收与交付。当前Git远端同步因旧本机代理未运行失败，工作树原先干净，未称已同步；后续重新核实际可用网络再推。共享native安装/缓存未改。
+
+
+真实预飞使用新passive入口，返回AUTH_REQUIRED但未开browser。用户明确授权的一次native登录在Windows Chrome报AADSTS900144；只读核本次同租户URL缺redirect/scope/PKCE/state，定位原生cmd /c start截断&，不是账号问题。保留失败，使用严格hash原生模块只移除唯一launcher行，原PKCE/回调/Token协议不变；新增完整URL真实本机契约测试及64项相关回归通过。新一轮由用户自行点击完整URL，不自动打开，等待实际回调。
+
+562桥接串行/26Python/13桌面/16编排通过。实际v056EXE后台最小化启动被Windows前台锁拒绝且无进程；用户明确同意一次正常窗口验收后启动隔离profile，所有输入仍cua-driver background、无前台回退。实际UI登录、唯一可信按钮、固定登录QA命令、草稿保留、ACK恢复、两个布局观察共6项通过；服务API确认只有1条固定命令，合成数据和原始截图在忽略目录。未使用旧Playwright或内置CUA。
+
+
+用户第三次手动连接最终获得authenticated真实收据；QA项目/附件读取通过。当前样本真实模型失败，首次原包装丢finish错误，初补证假定reason.error得到空对象；后查本机真实SDK为reason.failure，有静态SHA/行号佐证，补真实结构测试43通过。两次旧失败按原生failed/exit1/launcherExited+无PID正证后仅隔离账本解除uncertain，第三次r8/attempt10得到403 AccessDenied.Unpurchased。当前Key可读/models目录，生成指定Qwen4Max无权限，不能猜是本地额度或QA登录。已向用户请求恢复模型权限，未再模型调用；隔离监听/服务正常停止，生产账本保持，正式交付仍待真实MVP成功。
+
+
+用户恢复Qwen4Max权限后，仅显式发送一次新输入r9，原插件整包/原提示真实完成Qwen4High请求，原结论及完整TXT已回原聊天，成员认证下载原文/hash通过。当前源QA门禁和Windows正式VerifyOnly门禁全部通过；不再调用模型追逐答案。采用独立复制账本而非生产任务状态，普通巡检仅在测试副本延后，结束后listener正常退出；首stop身份查询与退出相撞被拒，未强杀/删锁，复核stopped再关闭本项目server。正式自动巡检保持停止。README/RESTORE/state和脱敏VERIFICATION更新，按明确文件清单准备Git及Release。

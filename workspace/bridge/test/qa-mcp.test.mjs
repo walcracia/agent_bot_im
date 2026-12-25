@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
+import { resolve } from 'node:path';
 import { QaMcpClient, QaAdapter, QA_READ_TOOLS } from '../qa-mcp.mjs';
 
 const server = String.raw`
@@ -75,6 +76,26 @@ test('close rejects a pending request, waits for exit and cannot reopen', async 
   await delay(20); await client.close(); await pending;
   await assert.rejects(client.start(), { code: 'QA_MCP_CLOSED' });
   assert.equal(client.child, null);
+});
+
+test('reset reaps only its own passive child and a later request reconnects normally', async t => {
+  const client = await fixture(t), previous = client.child.pid;
+  await client.reset(); assert.equal(client.child, null);
+  assert.throws(() => process.kill(previous, 0), { code: 'ESRCH' });
+  const result = await client.callTool('projects_list', { pageSize: 1 });
+  assert.deepEqual(JSON.parse(result.content[0].text).args, { pageSize: 1 });
+  assert.notEqual(client.child.pid, previous);
+});
+
+test('only the configured native QA entry is converted into a passive wrapper', async () => {
+  const root = resolve('trusted', 'node_modules', 'qa-server-mcp');
+  const client = new QaMcpClient({ command: process.execPath, args: [resolve(root, 'dist/index.js')] });
+  assert.equal(client.nativePackagePath, root); assert.match(client.options.args[0], /qa-native-entry\.mjs$/u);
+  assert.deepEqual(client.options.args.slice(1), ['--native-package', root]);
+  const other = new QaMcpClient({ command: process.execPath, args: [resolve('trusted', 'other', 'dist/index.js')] });
+  assert.equal(other.nativePackagePath, null);
+  await assert.rejects(other.authenticate(), { code: 'QA_AUTH_CONFIGURATION_REQUIRED' });
+  await client.close(); await other.close();
 });
 
 test('initialization timeout and spawn failure expose fixed errors and leave no process', async () => {

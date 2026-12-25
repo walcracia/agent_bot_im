@@ -73,9 +73,9 @@ function taskState(task) {
   if (task.status === 'completed' && (!Number.isSafeInteger(task.inputRevision) || task.inputRevision < 1 || !Number.isSafeInteger(task.reportRevision))) return 'unconfirmed';
   if (task.status === 'completed' && task.reportRevision !== task.inputRevision) return 'outdated';
   if (active.has(task.status)) return 'active';
-  return ['queued', 'completed', 'partial', 'waiting_input', 'waiting_log', 'paused', 'cancelled'].includes(task.status) ? task.status : 'unknown';
+  return ['queued', 'completed', 'partial', 'waiting_input', 'waiting_log', 'waiting_auth', 'paused', 'cancelled'].includes(task.status) ? task.status : 'unknown';
 }
-const taskLabels = { unconfirmed: '状态待确认', outdated: '新资料待分析（已有旧报告）', active: '正在处理', queued: '排队中', completed: '已完成', partial: '已有初排，尚未完成', waiting_input: '等待补充资料', waiting_log: '等待日志', paused: '已暂停', cancelled: '已停止', unknown: '状态待确认' };
+const taskLabels = { unconfirmed: '状态待确认', outdated: '新资料待分析（已有旧报告）', active: '正在处理', queued: '排队中', completed: '已完成', partial: '已有初排，尚未完成', waiting_input: '等待补充资料', waiting_log: '等待日志', waiting_auth: '等待管理员登录', paused: '已暂停', cancelled: '已停止', unknown: '状态待确认' };
 
 function localSummary(binding, request, tasks) {
   const selected = tasks.filter(task => task?.kind === 'log-triage' && scopeKeys.every(key => same(task[key], binding[key]))
