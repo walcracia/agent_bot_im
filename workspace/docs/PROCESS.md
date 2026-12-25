@@ -359,3 +359,5 @@ Hermes原先401已精确证明native admission failed，只有自有viewer身份
 
 
 用户恢复Qwen4Max权限后，仅显式发送一次新输入r9，原插件整包/原提示真实完成Qwen4High请求，原结论及完整TXT已回原聊天，成员认证下载原文/hash通过。当前源QA门禁和Windows正式VerifyOnly门禁全部通过；不再调用模型追逐答案。采用独立复制账本而非生产任务状态，普通巡检仅在测试副本延后，结束后listener正常退出；首stop身份查询与退出相撞被拒，未强杀/删锁，复核stopped再关闭本项目server。正式自动巡检保持停止。README/RESTORE/state和脱敏VERIFICATION更新，按明确文件清单准备Git及Release。
+
+最终远端回执：main/产品annotated v0.5.6对象与peel已确认；Release496895950正式发布，ZIP和SHA资产uploaded，size/digest与本地逐项一致。源码8e595fa，最终文档/state回执另以v0.5.6-handoff.1提交。没有重新开启正式自动巡检或再次模型分析。

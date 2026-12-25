@@ -1,5 +1,14 @@
 # 当前接续状态
 
+## 2026-12-25 · v0.5.6已发布，真实主流程与交付完成
+
+用户恢复权限后的Qwen4Max/High完整日志流程已通过，原结论及完整TXT已回原聊天，成员认证下载/hash通过。微软真实SSO成功，免打扰和实际cua-driver六项均已验证；无需重开登录或重跑样本。最终源指纹和收据见下节与VERIFICATION-v0.5.6。
+
+产品源码8e595fa591a5b4ed0d4828cb2b60718f4782374d、annotated v0.5.6对象7f6eae3f3b0f6d1a8de121dff8fbada41621fbb2及peel已由远端核对。正式Release ID496895950、draft=false，两资产uploaded且size/digest逐一等于本地：ZIP162325953B、SHA256 e366fa9a5cd29cafda1d645fedd5e610e354f19a80385dbafc802a957597fc36；SHA文本100B、digest0068744c4622e00f5eea622c3c6f8b444496f04f6692204b5c27f6d20e206822。下载https://github.com/walcracia/agent_bot_im/releases/tag/v0.5.6；本机EXE为outputs/desktop-v0.5.6/TeamRelay-win32-x64/TeamRelay.exe，保留整个便携目录。
+
+生产账本未修改，隔离验收监听和本项目服务器已正常停止，正式自动巡检保持停止，不从此完成记录推断后台在线。启动需用户现有授权及当前实查；不自动重做旧失败/取消/未知任务。失败、旧Hermes原生恢复、A1/A2边界继续保留。此最终回执使用独立v0.5.6-handoff.1，不移动产品tag或覆盖Release资产；回执自身远端以Git核查。下方待上传、权限/登录等待和进行中均为历史阶段。
+
+
 ## 2026-12-25 · v0.5.6真实QA及Windows已通过，待远端交付
 
 用户恢复Qwen4Max权限后，显式重分析样本r9/attempt11经真实Trigger/Router、QA授权与附件hash、原DSH插件Skill1.3.2/Qwen4MaxHigh完成；原生exit0、1请求约110.5秒，原聊天1条原结论+完整TXT，成员认证下载15472B/hash原文一致。当前源指纹3a987dba7d749cdfba39600861554f6b87817182170441ce2d79be81603c0670，真实收据SHA c7aae1d6787539894f069e4bade99d6087b27c3692cb13ff9634be7e7a98ca06，不能再重发验收。

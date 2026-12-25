@@ -40,3 +40,5 @@
 ZIP：162,325,953 字节，SHA256 `e366fa9a5cd29cafda1d645fedd5e610e354f19a80385dbafc802a957597fc36`。
 
 本机运行 `outputs/desktop-v0.5.6/TeamRelay-win32-x64/TeamRelay.exe`，须保留整个目录。包仅含客户端；后台、三 Agent 和账号需单独配置。Git 源码、annotated tag 与 Release 上传回执以 [HANDOFF](../workspace/docs/HANDOFF.md) 和 `environment/state.json` 为准。旧 A1/A2 编码缺口、Hermes 历史失败会话恢复等边界继续保留。
+
+源码 `8e595fa591a5b4ed0d4828cb2b60718f4782374d` 与 annotated `v0.5.6` 的对象/peel 已远端核对。正式 [v0.5.6 Release](https://github.com/walcracia/agent_bot_im/releases/tag/v0.5.6)（ID 496895950）已发布，两个资产均 uploaded，大小和服务端 SHA256 digest 与本地逐一相符。最终交接回执另用 `v0.5.6-handoff.1`，产品 tag 和包不移动、不覆盖。
